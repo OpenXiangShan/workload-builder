@@ -36,13 +36,14 @@ def write_task_script(workload_dir, workload, hart):
     command = f'/bin/sh "{workload_path}/run.sh"'
     if workload == "spec":
         command = f'SPEC_ROOT="{workload_path}" {command}'
+    begin_markers = [] if workload == "spec" else [
+        "/bin/nemu-trap 256", "/bin/nemu-trap 257"]
     task.write_text(
         "\n".join(
             [
                 "#!/bin/sh",
                 "set -e",
-                "/bin/nemu-trap 256",
-                "/bin/nemu-trap 257",
+                *begin_markers,
                 "set +e",
                 command,
                 "status=$?",

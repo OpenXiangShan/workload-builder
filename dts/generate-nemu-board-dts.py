@@ -496,6 +496,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--isa-config", choices=["kunminghu-v3", "kunminghu-v2"],
                         help="named FPGA noAIA ISA declaration (default: kunminghu-v3)")
+    parser.add_argument("--bootargs", help="kernel command line override")
     parser.add_argument("--custom-template-dir", type=Path,
                         help="directory holding user-supplied templates for "
                              "unsupported basenames")
@@ -511,6 +512,10 @@ def main():
             if custom is None or not custom.is_file():
                 raise
             output = custom.read_text(encoding="utf-8")
+        if args.bootargs is not None:
+            output = re.sub(r'bootargs\s*=\s*"[^"\\]*(?:\\.[^"\\]*)*"\s*;',
+                            lambda _: f"bootargs = {json.dumps(args.bootargs)};",
+                            output)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", encoding="utf-8",
                                          dir=args.output.parent, delete=False) as tmp:

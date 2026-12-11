@@ -968,7 +968,7 @@ def write_runtime_files(
             f"  spec_cmd={shlex.quote(command)}",
             "  echo \"CMD: $spec_cmd\"",
         ]
-        if profiling == "1" and multihart != "1" and command_index == profile_command_index:
+        if (profiling == "1" or multihart == "1") and command_index == profile_command_index:
             command_lines.extend(["  nemu-trap 256", "  nemu-trap 257"])
         command_lines.extend(
             [

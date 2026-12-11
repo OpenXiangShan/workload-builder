@@ -347,7 +347,7 @@ def write_runtime_files(pkg_dir, case_name, binary_name, args, profiling="1", mu
         "echo \"CMD: $spec_cmd\"",
         "set +e",
     ]
-    if profiling == "1" and multihart != "1":
+    if profiling == "1" or multihart == "1":
         lines.extend(["nemu-trap 256", "nemu-trap 257"])
     lines.extend(
         [
