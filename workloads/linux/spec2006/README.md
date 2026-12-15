@@ -158,10 +158,10 @@ The package step creates one SPEC tree per hart:
 /spec<N-1>/task.sh
 ```
 
-Each `task.sh` uses `/bin/nemu-trap 256` and `/bin/nemu-trap 257` before
-starting that hart's benchmark copy with `SPEC_ROOT=/specX`, then uses
-`/bin/nemu-trap 258` after it returns. The launcher uses `taskset -c X` for
-CPU binding.
+Each `task.sh` runs that hart's benchmark copy with `SPEC_ROOT=/specX` (where
+`run.sh` emits `nemu-trap 256` and `nemu-trap 257` after preparation right
+before launching the benchmark), then emits `/bin/nemu-trap 258` after it
+returns. The launcher uses `taskset -c X` for CPU binding.
 
 When `MULTIHART=1`, `DEFAULT_DTB` must be the complete DTS basename, including
 the desired hart and memory profiles. Recognized basenames are generated into
