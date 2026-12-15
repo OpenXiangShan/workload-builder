@@ -198,6 +198,7 @@ $(SPEC2017_BUILD_DIR)/$(1)/firmware/dtb-$(call spec2017_case_dtb_tag,$(1)).stamp
 		"case=$(1)" \
 		"default_dtb=$$(SPEC2017_DEFAULT_DTB)" \
 		"dts_isa_config=$$(DTS_ISA_CONFIG)" \
+		"dts_bootargs=$$(DTS_BOOTARGS)" \
 		"profile=$(call spec2017_case_dtb_profile,$(1))" \
 		"min_memory_bytes=$(call spec2017_case_dtb_min_memory_bytes,$(1))" \
 		"required_min_memory_bytes=$(call spec2017_case_dtb_required_min_memory_bytes,$(1))" > "$$@.tmp"

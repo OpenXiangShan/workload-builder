@@ -513,9 +513,11 @@ def main():
                 raise
             output = custom.read_text(encoding="utf-8")
         if args.bootargs is not None:
-            output = re.sub(r'bootargs\s*=\s*"[^"\\]*(?:\\.[^"\\]*)*"\s*;',
-                            lambda _: f"bootargs = {json.dumps(args.bootargs)};",
-                            output)
+            output, count = re.subn(
+                r'(?<![\w,.+*#?@-])bootargs\s*=\s*"[^"\\]*(?:\\.[^"\\]*)*"\s*;',
+                lambda _: f"bootargs = {json.dumps(args.bootargs)};", output)
+            if count == 0:
+                raise ValueError("--bootargs: template has no bootargs property")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", encoding="utf-8",
                                          dir=args.output.parent, delete=False) as tmp:
