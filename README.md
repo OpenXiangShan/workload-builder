@@ -25,6 +25,65 @@ You can also build a single workload with:
 - `make linux/workload_name` for a Linux workload.
 - `make am/workload_name` for an AM workload.
 
+Package an existing Linux firmware as a nested KVM Guest with the independent
+`virt` target. Build the regular workload first, then supply its firmware:
+
+```shell
+make linux/hello
+make virt bin=build/linux-workloads/hello/fw_payload.bin
+make virt bin=build/images/spec2006/bin
+```
+
+A directory processes each direct child `*.bin` separately. For Linux inputs,
+the packager extracts the kernel and workload overlay using the embedded FDT.
+It uses the local Buildroot target as the base Guest filesystem, so build the
+input and virtual package with the same Buildroot configuration. An optional
+matching workload ELF is copied for debugging; `elf=path/to/workload.elf`
+selects it explicitly.
+
+The Guest's packaged ELF copies replace NEMU trap instructions with an illegal
+custom opcode. A small `ptrace` launcher handles these instructions across
+forks, forwards profiling markers 256/257, and reports the terminal status
+through serial as `VIRT_WORKLOAD_EXIT=<status>`. The Host runs RISC-V QEMU with
+KVM, consumes that marker, and calls `nemu-trap` with the workload status. The
+input files and existing workload sources stay unchanged. The Host uses the
+Buildroot QEMU version and requires the outer simulator to support the RISC-V
+hypervisor extension. The launcher introduces overhead at process creation
+and marker handling; account for this when interpreting measurements. The Host
+has one hart; multiple Guest vCPUs do not preserve per-hart profiling markers.
+
+Run the QEMU Host with the existing runner and matching memory size:
+
+```shell
+make virt bin=build/linux-workloads/hello/fw_payload.bin PLATFORM=qemu
+QEMU_BIN=path/to/qemu-system-riscv64 QEMU_MEMORY=16G \
+  bash scripts/run-qemu.sh build/virt/hello/host/fw_payload.qemu.bin
+```
+
+Outputs are written to `build/virt/<case>/`: `guest/` holds the adapted Guest,
+`host/` holds the Host firmware and components, and `manifest.json` describes
+them. Inputs with the same case name share an output directory.
+`PLATFORM=nemu` selects `xiangshan-fpga-noAIA-mem16g-novec` for the Host;
+`PLATFORM=qemu` selects `xiangshan-qemu-nemu-mem16g`. Override the DTB with
+`VIRT_HOST_DTB`; Guest resources default to `VIRT_GUEST_HARTS=1` and
+`VIRT_GUEST_MEMORY=8G`. A Guest that produces no serial output within
+`VIRT_QEMU_START_TIMEOUT=120` seconds fails the run.
+
+A bare-metal `.bin` must already target QEMU `virt` and print its own
+`VIRT_WORKLOAD_EXIT=<0..255>` line. It is loaded at `0x80000000`, using a
+matching ELF if available, and receives no Linux exit adaptation.
+
+To combine a regular image export with the matching virtual packages:
+
+```shell
+make virt-images IMAGE_DIR=build/images/spec2006 VIRT_DIR=build/virt \
+  VIRT_IMAGE_DIR=build/images/spec2006-virt
+```
+
+The output directory must not exist. The merger copies the original export,
+replaces matching cases with Host artifacts, and retains workload debug files.
+It writes manifests under `manifest/` and leaves both sources unchanged.
+
 Single-core workloads default to NEMU. QEMU support covers CoreMark, SPEC
 CPU2006, and SPEC CPU2017, which can be assembled with `PLATFORM=qemu`:
 
