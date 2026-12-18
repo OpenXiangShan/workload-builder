@@ -14,6 +14,9 @@ dts_generate_template() {
           "$default_dtb" == xiangshan-qemu-nemu* ]]; then
         args+=(--isa-config "${DTS_ISA_CONFIG:-kunminghu-v3}")
     fi
+    if [[ -n "${DTS_BOOTARGS:-}" ]]; then
+        args+=(--bootargs "$DTS_BOOTARGS")
+    fi
     python3 "$generator" "${args[@]}"
 }
 
