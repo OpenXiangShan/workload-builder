@@ -56,9 +56,10 @@ make spec2017-images BENCH=mcf MODE=rate INPUT=ref \
 
 The package step creates `/spec0` through `/spec<N-1>` and starts one copy on
 each hart through `/spec_common/launch_multihart.sh`. Each hart uses its own
-`SPEC_ROOT=/specX`; `run.sh` emits `nemu-trap 256` and `nemu-trap 257`
-after preparation right before launching the benchmark. Each task wrapper
-emits `/bin/nemu-trap 258` after the benchmark returns, while the launcher
+`SPEC_ROOT=/specX`; with `PROFILING=1` (the default and required for multi-hart
+checkpoint generation), `run.sh` emits `nemu-trap 256` and `nemu-trap 257`
+after preparation right before launching the profiling command. Each task
+wrapper emits `/bin/nemu-trap 258` after the benchmark returns, while the launcher
 reports the aggregate exit status.
 
 `DEFAULT_DTB` is required for multi-hart builds and must be the complete DTS
