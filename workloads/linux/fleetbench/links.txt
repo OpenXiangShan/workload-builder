@@ -1,0 +1,5 @@
+fleetbench.tar.gz https://github.com/google/fleetbench/archive/b5d5f1bd507c228c0c9f82a62e1230f1eb48cd0c.tar.gz 095b225ad814bf2e52a556b47359c740a3280acc27cc34a92609f7dc88a73a61
+protobuf-33.0.tar.gz https://github.com/protocolbuffers/protobuf/releases/download/v33.0/protobuf-33.0.tar.gz cbc536064706b628dcfe507bef386ef3e2214d563657612296f1781aa155ee07
+abseil-cpp-20260107.1.tar.gz https://github.com/abseil/abseil-cpp/archive/refs/tags/20260107.1.tar.gz 4314e2a7cbac89cac25a2f2322870f343d81579756ceff7f431803c2c9090195
+benchmark-1.9.5.tar.gz https://github.com/google/benchmark/archive/refs/tags/v1.9.5.tar.gz 9631341c82bac4a288bef951f8b26b41f69021794184ece969f8473977eaa340
+tcmalloc-12f2552.tar.gz https://github.com/google/tcmalloc/archive/12f255231938d30493186b0a037feedd70f5a1c1.tar.gz 2a6bef88f8cccda4a63a2f4bb09e655b3ee5ea0a2ce68d16e6ea2d5f5c4be9c1
