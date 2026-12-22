@@ -1,0 +1,1 @@
+::once:sh -c "/mysql-benchbase/launch.sh; nemu-trap -1"
