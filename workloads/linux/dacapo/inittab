@@ -1,0 +1,1 @@
+::once:sh -c "/dacapo/run.sh; /bin/nemu-trap 1"
