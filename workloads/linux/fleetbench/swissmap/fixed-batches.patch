@@ -1,0 +1,176 @@
+--- a/fleetbench/fleetbench/swissmap/hot_swissmap_benchmark.cc
++++ b/fleetbench/fleetbench/swissmap/hot_swissmap_benchmark.cc
+@@ -16,6 +16,7 @@
+ #include <cassert>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdlib>
+ #include <memory>
+ #include <string>
+ #include <type_traits>
+@@ -32,6 +33,10 @@
+ #include "fleetbench/dynamic_registrar.h"
+ #include "fleetbench/swissmap/swissmap_benchmark.h"
+ 
++#ifdef FLEETBENCH_FIXED_BATCHES
++#include "fixed_batches.h"
++#endif
++
+ // All benchmarks in this file are for hot lookups.
+ namespace fleetbench {
+ 
+@@ -40,8 +45,8 @@
+ // Measures the time it takes to `find` a non-existent element.
+ //
+ // assert(set.find(key) == set.end());
+-template <template <class...> class SetT, size_t kValueSizeT>
+-static void BM_SWISSMAP_FindMiss_Hot(benchmark::State& state) {
++template <template <class...> class SetT, size_t kValueSizeT, class State>
++static void BM_SWISSMAP_FindMiss_Hot(State& state) {
+   using Set = SetT<Value<kValueSizeT>, Hash, Eq>;
+ 
+   // The larger this value, the less the results will depend on randomness and
+@@ -49,7 +54,11 @@
+   static constexpr size_t kMinTotalKeyCount = 64 << 10;
+   // The larger this value, the hotter the benchmark and the longer it will
+   // run.
++#ifdef FLEETBENCH_FIXED_BATCHES
++  static constexpr size_t kOpsPerKey = 64;
++#else
+   static constexpr size_t kOpsPerKey = 512;
++#endif
+ 
+   auto& sc = SetsCache<Set>::GetInstance();
+   std::vector<Set>& sets = sc.GetGeneratedSets(
+@@ -66,11 +75,22 @@
+           DoNotOptimize(key);
+           auto res = set.find(key);
+           DoNotOptimize(res);
++#ifdef FLEETBENCH_FIXED_BATCHES
++          if (res != set.end()) std::abort();
++#endif
+         }
+       }
+     }
+   }
+ }
++
++#ifdef FLEETBENCH_FIXED_BATCHES
++uint64_t RunHot(uint64_t batches) {
++  FixedBatches state(batches);
++  BM_SWISSMAP_FindMiss_Hot<absl::flat_hash_set, 64>(state);
++  return state.operations();
++}
++#else
+ 
+ // Measures the time it takes to `insert` a non-existent element.
+ //
+@@ -656,4 +676,6 @@
+ 
+ HotBenchmarkRegisterer hbr;
+ 
++#endif
++
+ }  // namespace fleetbench
+--- a/fleetbench/fleetbench/swissmap/cold_swissmap_benchmark.cc
++++ b/fleetbench/fleetbench/swissmap/cold_swissmap_benchmark.cc
+@@ -14,6 +14,7 @@
+ 
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdlib>
+ #include <type_traits>
+ #include <utility>
+ #include <vector>
+@@ -26,6 +27,10 @@
+ #include "fleetbench/dynamic_registrar.h"
+ #include "fleetbench/swissmap/swissmap_benchmark.h"
+ 
++#ifdef FLEETBENCH_FIXED_BATCHES
++#include "fixed_batches.h"
++#endif
++
+ // All benchmarks in this file are for cold lookups.
+ namespace fleetbench {
+ 
+@@ -36,13 +41,17 @@
+ // Helper function used to implement two similar benchmarks that the given input
+ // key is NOT present in the set.
+ template <template <class...> class SetT, size_t kValueSizeT, bool kLookup,
+-          bool kIncludeHotAccesses>
+-static void FindMiss_Cold(benchmark::State& state) {
++          bool kIncludeHotAccesses, class State>
++static void FindMiss_Cold(State& state) {
+   using Set = SetT<Value<kValueSizeT>, Hash, Eq>;
+ 
+   // The larger this value, the colder the benchmark and the longer it takes
+   // to run.
++#ifdef FLEETBENCH_FIXED_BATCHES
++  static constexpr size_t kMinTotalBytes = 32 << 20;
++#else
+   static constexpr size_t kMinTotalBytes = 256 << 20;
++#endif
+ 
+   auto& sc = SetsCache<Set>::GetInstance();
+   std::vector<Set>& cached_sets =
+@@ -68,6 +77,9 @@
+         if (kLookup) {
+           auto res = set.find(key);
+           DoNotOptimize(res);
++#ifdef FLEETBENCH_FIXED_BATCHES
++          if (res != set.end()) std::abort();
++#endif
+         } else {
+           auto res = set.insert(key);
+           DoNotOptimize(res);
+@@ -84,13 +96,13 @@
+                 DoNotOptimize(res);
+               }
+             }
+-            if (!kLookup) {
++            if constexpr (!kLookup) {
+               hot_set.clear();
+             }
+           }
+         }
+       }
+-      if (!kLookup) {
++      if constexpr (!kLookup) {
+         // PauseTiming()/ResumeTiming() are relatively expensive, but it is OK
+         // to use them here because `sets` is large, and thus the cost of the
+         // two functions is small compared to the cost of the loop above.
+@@ -103,6 +115,14 @@
+     }
+   }
+ }
++
++#ifdef FLEETBENCH_FIXED_BATCHES
++uint64_t RunCold(uint64_t batches) {
++  FixedBatches state(batches);
++  FindMiss_Cold<absl::flat_hash_set, 64, true, false>(state);
++  return state.operations();
++}
++#else
+ 
+ // Measures the time it takes to `find` an existent element.
+ //
+@@ -463,4 +483,6 @@
+ 
+ ColdBenchmarkRegisterer cbr;
+ 
++#endif
++
+ }  // namespace fleetbench
+--- a/abseil-cpp/absl/container/internal/raw_hash_set.cc
++++ b/abseil-cpp/absl/container/internal/raw_hash_set.cc
+@@ -136,8 +136,8 @@
+ // which is caused by non-constexpr initialization.
+ uint16_t HashtableSize::NextSeed() {
+   static_assert(PerTableSeed::kBitCount == 16);
+-  thread_local uint16_t seed =
+-      static_cast<uint16_t>(reinterpret_cast<uintptr_t>(&seed));
++  // Start from a fixed seed, independent of TLS address and ASLR.
++  thread_local uint16_t seed = 42;
+   seed += uint16_t{0xad53};
+   return seed;
+ }

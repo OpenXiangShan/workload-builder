@@ -1,0 +1,18 @@
+--- a/absl/base/internal/cycleclock.cc
++++ b/absl/base/internal/cycleclock.cc
+@@ -56,9 +56,15 @@
+ #else
+ 
+ int64_t CycleClock::Now() {
++#if defined(__riscv) && __riscv_xlen == 64
++  // This single-threaded replay advances allocator time per clock query.
++  static std::atomic<int64_t> ticks{0};
++  return ticks.fetch_add(1000, std::memory_order_relaxed);
++#else
+   return std::chrono::duration_cast<std::chrono::nanoseconds>(
+              std::chrono::steady_clock::now().time_since_epoch())
+       .count();
++#endif
+ }
+ 
+ double CycleClock::Frequency() {

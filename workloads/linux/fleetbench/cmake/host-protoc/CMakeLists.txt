@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.16)
+project(fleetbench_host_protoc LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(BUILD_SHARED_LIBS OFF)
+set(FETCHCONTENT_FULLY_DISCONNECTED ON)
+set(ABSL_PROPAGATE_CXX_STD ON)
+set(protobuf_BUILD_TESTS OFF)
+set(protobuf_INSTALL OFF)
+set(utf8_range_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+set(protobuf_BUILD_SHARED_LIBS OFF)
+set(protobuf_BUILD_LIBUPB ON)
+set(protobuf_LOCAL_DEPENDENCIES_ONLY ON)
+set(protobuf_WITH_ZLIB OFF)
+
+if(NOT FLEETBENCH_SOURCE_DIR)
+  message(FATAL_ERROR "FLEETBENCH_SOURCE_DIR is required")
+endif()
+
+add_subdirectory("${FLEETBENCH_SOURCE_DIR}/abseil-cpp" absl EXCLUDE_FROM_ALL)
+add_subdirectory("${FLEETBENCH_SOURCE_DIR}/protobuf" protobuf EXCLUDE_FROM_ALL)
