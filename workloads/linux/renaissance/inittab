@@ -1,0 +1,1 @@
+::once:sh -c "/renaissance/run.sh; nemu-trap 1"
