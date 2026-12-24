@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+workload_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 if [ "$#" -ne 10 ]; then
     echo "usage: $0 COMMON_PACKAGE PAYLOADS_DIR CASE_BUILD_DIR CASE SIZE ITERS WARMUP_ITERS PROFILING JVM_XMS JVM_XMX" >&2
     exit 2
@@ -61,6 +63,8 @@ printf '%s\n' \
     "DACAPO_JVM_XMS=$xms" \
     "DACAPO_JVM_XMX=$xmx" \
     > "$package_dir/etc/default/dacapo"
+
+bash "$workload_dir/../../../scripts/package-multihart.sh" "$workload_dir" "$package_dir" "${HARTS:-2}" "$profiling"
 
 rm -f "$case_build_dir/rootfs.cpio"
 (
