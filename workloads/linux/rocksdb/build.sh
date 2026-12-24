@@ -89,6 +89,7 @@ rm -rf "$gflags_build" "$gflags_prefix" "$rocksdb_build" "$rocksdb_prefix"
 
 cmake -S "$gflags_src" -B "$gflags_build" \
     "${common_toolchain_args[@]}" \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$gflags_prefix" \
     -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON \
