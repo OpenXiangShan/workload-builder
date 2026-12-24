@@ -25,10 +25,10 @@ LINUX_FIRMWARE_FILENAME := $(if $(filter qemu,$(PLATFORM)),fw_payload.qemu.bin,f
 LINUX_ROOTFS_BUILD_VARS_HASH := $(shell printf '%s\n' \
 	'multihart=$(if $(filter 1,$(MULTIHART)),1,0)' \
 	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' | sha256sum | cut -d ' ' -f 1)
-LINUX_FIRMWARE_BUILD_VARS_HASH := $(shell printf '%s\n' \
+linux_firmware_vars_hash = $(shell printf '%s\n' \
 	'multihart=$(if $(filter 1,$(MULTIHART)),1,0)' \
 	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' \
-	'default_dtb=$(if $(LINUX_DEFAULT_DTB),$(LINUX_DEFAULT_DTB),xiangshan)' \
+	'default_dtb=$(or $(LINUX_DEFAULT_DTB),$(1),xiangshan)' \
 	'dts_isa_config=$(DTS_ISA_CONFIG)' \
 	'dts_bootargs=$(DTS_BOOTARGS)' | sha256sum | cut -d ' ' -f 1)
 
@@ -123,6 +123,7 @@ $(SBI_BIN): scripts/build-sbi.sh scripts/dts-config.sh $(GCPT_DTS_SOURCES) bootl
 	DTS_TEMPLATE_DIR="$(abspath $(DTS_DIR))" \
 	bash scripts/build-sbi.sh bootloader/opensbi $(SBI_BUILD_DIR)
 
+# The optional second argument selects a workload-specific default device tree.
 define add_workload_linux
 # Download files
 build/linux-workloads/$(1)/download/sentinel: $$(shell find $$(abspath workloads/linux/$(1)) -iname 'links.txt')
@@ -144,15 +145,16 @@ build/linux-workloads/$(1)/rootfs.cpio: $$(shell find $$(abspath workloads/linux
 	bash scripts/build-workload-linux.sh workloads/linux/$(1) build/linux-workloads/$(1)
 
 # Build all-in-one firmware
-build/linux-workloads/$(1)/firmware-vars.$(LINUX_FIRMWARE_BUILD_VARS_HASH).stamp:
+LINUX_FIRMWARE_VARS_STAMP_$(1) := build/linux-workloads/$(1)/firmware-vars.$(call linux_firmware_vars_hash,$(2)).stamp
+$$(LINUX_FIRMWARE_VARS_STAMP_$(1)):
 	mkdir -p "$$(@D)"
 	rm -f "$$(@D)"/firmware-vars.*.stamp
 	touch "$$@"
 
-build/linux-workloads/$(1)/$(LINUX_FIRMWARE_FILENAME): $(GCPT_DTS_SOURCES) $(GCPT_BIN) scripts/build-sbi.sh scripts/dts-config.sh scripts/build-firmware-linux.sh build/linux-workloads/$(1)/rootfs.cpio $(LINUX_IMAGE) $(SBI_BIN) build/linux-workloads/$(1)/firmware-vars.$(LINUX_FIRMWARE_BUILD_VARS_HASH).stamp
+build/linux-workloads/$(1)/$(LINUX_FIRMWARE_FILENAME): $(GCPT_DTS_SOURCES) $(GCPT_BIN) scripts/build-sbi.sh scripts/dts-config.sh scripts/build-firmware-linux.sh build/linux-workloads/$(1)/rootfs.cpio $(LINUX_IMAGE) $(SBI_BIN) $$(LINUX_FIRMWARE_VARS_STAMP_$(1))
 	CROSS_COMPILE="$$(abspath $(BUILDROOT_DIR)/output/host/bin)/riscv64-linux-" \
 	DTC="$$(abspath $(BUILDROOT_DIR)/output/host/bin)/dtc" \
-	DEFAULT_DTB="$(LINUX_DEFAULT_DTB)" \
+	DEFAULT_DTB="$(or $(LINUX_DEFAULT_DTB),$(2))" \
 	FIRMWARE_OUTPUT="$$(abspath $$@)" \
 	MULTIHART="$$(MULTIHART)" \
 	HARTS="$$(HARTS)" \
