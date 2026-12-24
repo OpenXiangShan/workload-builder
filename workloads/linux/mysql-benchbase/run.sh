@@ -43,6 +43,8 @@ trap finish EXIT
 
 cd /
 . /etc/default/mysql-benchbase
+[ ! -r /etc/default/workload-policy ] || . /etc/default/workload-policy
+[ ! -r /etc/default/mysql-benchbase-scheduling ] || . /etc/default/mysql-benchbase-scheduling
 
 case_name=${MYSQL_BENCHBASE_CASE:?}
 warmup_sec=${MYSQL_BENCHBASE_WARMUP_SEC:?}
@@ -51,8 +53,13 @@ scale=${MYSQL_BENCHBASE_SCALE:?}
 profiling=${MYSQL_BENCHBASE_PROFILING:?}
 seeded=${MYSQL_BENCHBASE_SEEDED:?}
 
-if [ "${WORKLOAD_HARTS:-1}" -gt 1 ]; then
-    "$bb" sed -i "s|<terminals>[^<]*</terminals>|<terminals>$WORKLOAD_HARTS</terminals>|" /mysql-benchbase/xml/benchbase.xml
+client_count=${MYSQL_BENCHBASE_CLIENT_CPU_COUNT:-${WORKLOAD_CPU_COUNT:-${WORKLOAD_HARTS:-1}}}
+if [ "${WORKLOAD_HARTS:-1}" -gt 1 ] || [ -n "${MYSQL_BENCHBASE_TERMINALS:-}" ]; then
+    "$bb" sed -i "s|<terminals>[^<]*</terminals>|<terminals>${MYSQL_BENCHBASE_TERMINALS:-$client_count}</terminals>|" /mysql-benchbase/xml/benchbase.xml
+fi
+
+if [ "${WORKLOAD_POLICY_DEBUG:-0}" = 1 ]; then
+    echo "MYSQL_BENCHBASE_CONCURRENCY client_cpus=${MYSQL_BENCHBASE_CLIENT_CPUS:-${WORKLOAD_CPUS:-}} active_processors=$client_count terminals=${MYSQL_BENCHBASE_TERMINALS:-$client_count}"
 fi
 
 case "$profiling" in
@@ -112,7 +119,11 @@ else
         --skip-name-resolve --innodb-use-native-aio=0
 fi
 
-/usr/sbin/mariadbd --no-defaults --user=root --basedir=/usr \
+set --
+if [ "${WORKLOAD_SCHEDULING:-0}" = 1 ]; then
+    set -- /usr/bin/workload-exec mariadbd "${MYSQL_BENCHBASE_SERVER_CPUS:-${WORKLOAD_CPUS:-}}"
+fi
+"$@" /usr/sbin/mariadbd --no-defaults --user=root --basedir=/usr \
     --datadir=/work/mysql_data --tmpdir=/work/tmp --socket="$sql_socket" \
     --pid-file=/work/mysqld.pid --bind-address=127.0.0.1 --port=3306 \
     --innodb-buffer-pool-size=256M --innodb-flush-log-at-trx-commit=2 \
@@ -146,7 +157,7 @@ test -x "$java"
 "$java" -XX:-UsePerfData -version
 
 benchbase_java() {
-    "$java" -XX:-UsePerfData -Xms128m -Xmx1024m "-XX:ActiveProcessorCount=${WORKLOAD_HARTS:-1}" \
+    set -- "$java" -XX:-UsePerfData -Xms128m -Xmx1024m "-XX:ActiveProcessorCount=$client_count" \
         -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-BackgroundCompilation \
         -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=/work/tmp \
         -Duser.timezone=UTC \
@@ -154,6 +165,10 @@ benchbase_java() {
         -Dmysql.benchbase.profiling="$profiling" \
         -cp "/mysql-benchbase/classes:/mysql-benchbase/benchbase-mysql/benchbase.jar:/mysql-benchbase/benchbase-mysql/lib/*" \
         com.oltpbenchmark.DBWorkload "$@"
+    if [ "${WORKLOAD_SCHEDULING:-0}" = 1 ]; then
+        set -- /usr/bin/workload-exec benchbase_java "${MYSQL_BENCHBASE_CLIENT_CPUS:-${WORKLOAD_CPUS:-}}" "$@"
+    fi
+    "$@"
 }
 
 cd /mysql-benchbase/benchbase-mysql

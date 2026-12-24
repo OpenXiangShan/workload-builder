@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+[ ! -r /etc/default/workload-policy ] || . /etc/default/workload-policy
 
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
@@ -99,23 +100,27 @@ is_positive_int "$measure_iters" || fail "invalid measurement iterations: $measu
 export FLEETBENCH_PROFILING="$profiling"
 echo "[fleetbench] running $case_name warmup=$warmup_iters measure=$measure_iters profiling=$profiling"
 
+set --
+if [ "${WORKLOAD_SCHEDULING:-0}" = 1 ]; then
+    set -- /usr/bin/workload-exec "fleetbench_${WORKLOAD_CPU:-0}" "${WORKLOAD_CPU:-${WORKLOAD_CPUS:-}}"
+fi
 set +e
 case "$case_name" in
     proto)
-        /fleetbench/bin/fleetbench-proto "$warmup_iters" "$measure_iters" >"$log" 2>&1
+        "$@" /fleetbench/bin/fleetbench-proto "$warmup_iters" "$measure_iters" >"$log" 2>&1
         status=$?
         ;;
     swissmap)
         is_positive_int "$cold_batches" || fail "invalid cold batches: $cold_batches"
-        /fleetbench/bin/fleetbench-swissmap "$warmup_iters" "$measure_iters" "$cold_batches" >"$log" 2>&1
+        "$@" /fleetbench/bin/fleetbench-swissmap "$warmup_iters" "$measure_iters" "$cold_batches" >"$log" 2>&1
         status=$?
         ;;
     tcmalloc)
-        /fleetbench/bin/fleetbench-tcmalloc "$warmup_iters" "$measure_iters" /fleetbench/distributions >"$log" 2>&1
+        "$@" /fleetbench/bin/fleetbench-tcmalloc "$warmup_iters" "$measure_iters" /fleetbench/distributions >"$log" 2>&1
         status=$?
         ;;
     stl-cord)
-        /fleetbench/bin/fleetbench-stl-cord "$warmup_iters" "$measure_iters" >"$log" 2>&1
+        "$@" /fleetbench/bin/fleetbench-stl-cord "$warmup_iters" "$measure_iters" >"$log" 2>&1
         status=$?
         ;;
 esac
