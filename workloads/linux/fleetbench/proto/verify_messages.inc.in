@@ -1,0 +1,31 @@
+@VERIFY_INCLUDES@
+
+namespace {
+
+template <class Message>
+bool VerifyMessage(void (*populate)(Message*, std::string*), std::string* seed,
+                   size_t* verified_bytes) {
+  Message original;
+  populate(&original, seed);
+  std::string encoded;
+  Message decoded;
+  if (!original.SerializeToString(&encoded) || encoded.empty() ||
+      !decoded.ParseFromString(encoded) ||
+      decoded.GetDescriptor() != original.GetDescriptor() ||
+      decoded.GetReflection()->IsDefaultInstance(decoded) ||
+      !google::protobuf::util::MessageDifferencer::Equals(original, decoded)) {
+    const auto type = original.GetTypeName();
+    std::fprintf(stderr, "roundtrip failed for %.*s\n", static_cast<int>(type.size()), type.data());
+    return false;
+  }
+  *verified_bytes += encoded.size();
+  return true;
+}
+
+bool VerifyMessages(size_t* verified_bytes) {
+  using namespace fleetbench::proto;
+  std::string seed(kMaxValueStringSize, 'a');
+  return @VERIFY_CALLS@;
+}
+
+}  // namespace

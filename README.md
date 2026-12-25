@@ -170,12 +170,68 @@ window `[0x80300000, 0x88600000)` and load Linux at `0x88600000`. Multi-hart
 builds default `GCPT_SERIAL_PORT` to the QEMU 16550A TX register at
 `0x310b0000`; the build passes it to LibCheckpoint as `CONFIG_SERIAL_PORT`.
 
+DaCapo, Renaissance and MySQL BenchBase share one process tree across harts;
+Fleetbench, Verilator and DPDK run one CPU-pinned task per hart. Their
+`multihart.conf` selects `MULTIHART_MODE=shared|parallel`, optional
+`MULTIHART_ENTRY` (default `run.sh`), and `MULTIHART_ROI_MODE`:
+
+- `broadcast` (DaCapo, Renaissance, MySQL BenchBase) forwards the application
+  marker to harts 1 through HARTS−1, then hart 0. QEMU counts BBV and SimPoint
+  checkpoint intervals on hart 0. This does not synchronize application threads.
+- `barrier` (Fleetbench) waits for all tasks after warmup. Hart 0 marks last.
+  Shell helpers poll files every 50 ms. Polling, wakeup skew and helper exit
+  can enter the first interval, especially for short runs.
+- `pre-launch` (DPDK, Verilator) marks all harts before starting tasks.
+  Use it only for profiles that include application initialization.
+
+`MULTIHART_TRAP_PATH` and `MULTIHART_TRAP_ROOT` locate chroot trap helpers.
+`MULTIHART_ROI_TIMEOUT_SEC=300` bounds barrier arrival from task launch.
+Timeout returns 124. Task failure or loss of a supervisor before it reports
+its status terminates peer process groups and fails the run.
+Profiling disabled by a suite disables additional ROI synchronization.
+Parallel tasks use `WORKLOAD_CPU` and `/run/workload` for private state.
+Shared JVM concurrency uses `WORKLOAD_HARTS`. Single-hart packages retain
+their original commands and install no multi-hart helper.
+
+The legacy `copies` mode takes `MULTIHART_COPIES_ROOT_ENV` and
+`MULTIHART_COPIES_ENTRY_ROI` from workload rules, preserving SPEC's scripts
+without workload-name dispatch.
+
+### Optional scheduling
+
+The six suites accept `WORKLOAD_CPUS` (a guest CPU list, empty by default)
+and `WORKLOAD_RT_POLICY=off|fifo|rr` (default `off`). FIFO and RR use
+`WORKLOAD_RT_PRIORITY=50` by default and accept explicit priorities 1..99.
+`WORKLOAD_POLICY_DEBUG=1` reports the effective settings when scheduling is
+enabled. Application threads inherit the policy at exec. Unconfigured images
+install no scheduling helpers and execute the original commands directly.
+Single-hart Verilator retains its original `nemu-exec` entry by default and
+uses `nemu-exec` to start the scheduling script when configured.
+
+Packaging checks affinity against the guest hart count. For multi-hart
+profiling, an explicit CPU list must include hart 0, the QEMU BBV and
+SimPoint reference. Shared workloads may omit it with `PROFILING=0`.
+Parallel workloads always need every hart in the list because each task
+stays on its assigned hart. A four-hart build can use
+`WORKLOAD_CPUS=0-3 WORKLOAD_RT_POLICY=fifo`.
+
+MySQL also accepts `MYSQL_BENCHBASE_SERVER_CPUS=0`,
+`MYSQL_BENCHBASE_CLIENT_CPUS=1-3` and `MYSQL_BENCHBASE_TERMINALS` (1..128).
+Role masks must be disjoint subsets of the guest CPU pool allowed by
+`WORKLOAD_CPUS`. Their union must include hart 0 during multi-hart profiling.
+Client CPU count sets JVM concurrency and multi-hart terminals. Single-hart
+case defaults are preserved.
+The packager installs helpers in the declared `MULTIHART_TRAP_ROOT` and
+reuses Buildroot BusyBox for `chrt` inside a chroot. Set
+`WORKLOAD_CHRT_BUSYBOX` to override the executable. The kernel RT bandwidth
+budget is unchanged.
+
 ## Workload Compatibility
 
 Not all workloads can run on all NEMU or QEMU configurations. QEMU support is
-limited to `linux/coremark`, `linux/spec2006`, and `linux/spec2017`. RVV related
-workloads require the vector ISA extension, and hypervisor related workloads
-require the hypervisor ISA extension.
+available for `linux/coremark`, `linux/spec2006`, `linux/spec2017`, and the six
+suites listed above. RVV workloads require the vector ISA extension, and
+hypervisor workloads require the hypervisor ISA extension.
 
 `xiangshan_defconfig` is the XiangShan/NEMU Buildroot tree. NutShell is RV64IMAC;
 Linux images use `nutshell_defconfig` (lp64) when `DEFAULT_DTB` is `nutshell`,

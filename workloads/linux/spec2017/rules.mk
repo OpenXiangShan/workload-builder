@@ -173,7 +173,8 @@ $(SPEC2017_BUILD_DIR)/$(1)/elf/$(1).elf: $(SPEC2017_PREPARE_STAMP) $(SPEC2017_BU
 	SPEC2017_PROFILING="$$(SPEC2017_PROFILING)" \
 	bash "$$(abspath $$(SPEC2017_WORKLOAD_DIR))/build.sh"
 
-$(SPEC2017_BUILD_DIR)/$(1)/rootfs.cpio: $(SPEC2017_PREPARE_STAMP) $(SPEC2017_BUILD_DIR)/$(1)/cfg.$(call spec2017_case_cfg_hash,$(1)).stamp $$(SPEC2017_HELPER) $$(SPEC2017_WORKLOAD_DIR)/build.sh $(SPEC2017_BUILD_DIR)/$(1)/download/sentinel $(SPEC2017_BUILD_DIR)/$(1)/build-vars.$(SPEC2017_BUILD_VARS_HASH).stamp $$(SPEC2017_SCRIPTS_DIR)/build-workload-linux.sh $$(SPEC2017_SCRIPTS_DIR)/package-multihart-rootfs.py
+$(SPEC2017_BUILD_DIR)/$(1)/rootfs.cpio: $(SPEC2017_PREPARE_STAMP) $(SPEC2017_BUILD_DIR)/$(1)/cfg.$(call spec2017_case_cfg_hash,$(1)).stamp $$(SPEC2017_HELPER) $$(SPEC2017_WORKLOAD_DIR)/build.sh $(SPEC2017_BUILD_DIR)/$(1)/download/sentinel $(SPEC2017_BUILD_DIR)/$(1)/build-vars.$(SPEC2017_BUILD_VARS_HASH).stamp $$(SPEC2017_SCRIPTS_DIR)/build-workload-linux.sh \
+		$(addprefix $(SPEC2017_SCRIPTS_DIR)/,package-multihart.sh package-multihart-rootfs.py multihart-launch.sh multihart-roi.sh)
 	@CROSS_COMPILE="$$(SPEC2017_CROSS_COMPILE)" \
 	SPEC2017_PROGRESS_K="$$(SPEC2017_PROGRESS_K)" \
 	SPEC2017_PROGRESS_N="$$(SPEC2017_PROGRESS_N)" \
@@ -189,7 +190,7 @@ $(SPEC2017_BUILD_DIR)/$(1)/rootfs.cpio: $(SPEC2017_PREPARE_STAMP) $(SPEC2017_BUI
 	SPEC2017_MULTIHART="$$(SPEC2017_MULTIHART)" \
 	MULTIHART="$$(SPEC2017_MULTIHART)" \
 	HARTS="$$(SPEC2017_HARTS)" \
-	MULTIHART_PAYLOAD_DIR=spec \
+	MULTIHART_PAYLOAD_DIR=spec MULTIHART_COPIES_ROOT_ENV=SPEC_ROOT MULTIHART_COPIES_ENTRY_ROI=1 \
 	bash "$$(SPEC2017_SCRIPTS_DIR)/build-workload-linux.sh" "$$(SPEC2017_WORKLOAD_DIR)" "$(SPEC2017_BUILD_DIR)/$(1)"
 
 $(SPEC2017_BUILD_DIR)/$(1)/firmware/dtb-$(call spec2017_case_dtb_tag,$(1)).stamp: spec2017-force
@@ -248,7 +249,7 @@ $(SPEC2017_IMAGE_DIR)/stamps/$(1).images.stamp: $(SPEC2017_PREPARE_STAMP) $(SPEC
 		printf '$(SPEC2017_PROGRESS_PREFIX) Assembling firmware for %s\n' "$$$$variant"; \
 		rm -f "$$$$build_dir/rootfs.cpio"; \
 		if [ "$$(SPEC2017_MULTIHART)" = 1 ]; then \
-			$$(SPEC2017_PYTHON) "$$(SPEC2017_SCRIPTS_DIR)/package-multihart-rootfs.py" --pkg-dir "$$$$build_dir/package" --harts "$$(SPEC2017_HARTS)" --workload-name spec; \
+			$$(SPEC2017_PYTHON) "$$(SPEC2017_SCRIPTS_DIR)/package-multihart-rootfs.py" --pkg-dir "$$$$build_dir/package" --harts "$$(SPEC2017_HARTS)" --workload-name spec --copies-root-env SPEC_ROOT --copies-entry-roi; \
 		fi; \
 		(cd "$$$$build_dir/package" && find . | fakeroot cpio -o -H newc > "$$$$build_dir/rootfs.cpio" 2>/dev/null); \
 		CROSS_COMPILE="$$(SPEC2017_BUILDROOT_CROSS_COMPILE)" \

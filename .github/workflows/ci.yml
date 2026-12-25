@@ -50,6 +50,10 @@ jobs:
         with:
           path: build
           key: ${{ steps.buildroot.outputs.version }}
+      - name: Install DPDK build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build pkg-config python3-pyelftools
       - name: Build all Workloads
         run: |
           make tarball

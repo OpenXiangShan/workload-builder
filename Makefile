@@ -1,17 +1,11 @@
 all: workloads
 
-MULTIHART ?= 0
-PLATFORM ?= $(if $(filter 1,$(MULTIHART)),qemu,nemu)
-HARTS ?= 2
+include scripts/workload-multihart.mk
 VIRT_BUILD ?= 0
-QEMU_DEFAULT_DTB ?= xiangshan-qemu-nemu-mem2g
 DTS_ISA_CONFIG ?= kunminghu-v3
 DTS_DIR := build/generated-dts
 export DTS_ISA_CONFIG
 
-ifeq ($(filter $(PLATFORM),nemu qemu),)
-$(error PLATFORM must be either nemu or qemu)
-endif
 ifeq ($(filter 1,$(VIRT_BUILD)),1)
 ifneq ($(filter 1,$(MULTIHART)),)
 $(error VIRT_BUILD=1 does not accept MULTIHART=1; use VIRT_GUEST_HARTS)
@@ -20,33 +14,19 @@ endif
 ifeq ($(filter $(DTS_ISA_CONFIG),kunminghu-v2 kunminghu-v3),)
 $(error DTS_ISA_CONFIG must be either kunminghu-v2 or kunminghu-v3)
 endif
-ifeq ($(filter 1,$(MULTIHART)),1)
-ifneq ($(PLATFORM),qemu)
-$(error MULTIHART=1 requires PLATFORM=qemu)
-endif
-endif
 
 LINUX_DEFAULT_DTB := $(if $(DEFAULT_DTB),$(DEFAULT_DTB),$(if $(filter 1,$(MULTIHART)),,$(if $(filter qemu,$(PLATFORM)),$(QEMU_DEFAULT_DTB),)))
-LINUX_FIRMWARE_FILENAME := $(if $(filter qemu,$(PLATFORM)),fw_payload.qemu.bin,fw_payload.bin)
 LINUX_ROOTFS_BUILD_VARS_HASH := $(shell printf '%s\n' \
 	'multihart=$(if $(filter 1,$(MULTIHART)),1,0)' \
-	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' | sha256sum | cut -d ' ' -f 1)
-LINUX_FIRMWARE_BUILD_VARS_HASH := $(shell printf '%s\n' \
+	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' \
+	$(if $(filter 1,$(MULTIHART)),'roi_timeout=$(MULTIHART_ROI_TIMEOUT_SEC)' 'profiling=$(or $(PROFILING),0)') \
+	$(if $(WORKLOAD_POLICY_ENABLED),'policy=$(WORKLOAD_POLICY_VARS)') | sha256sum | cut -d ' ' -f 1)
+linux_firmware_vars_hash = $(shell printf '%s\n' \
 	'multihart=$(if $(filter 1,$(MULTIHART)),1,0)' \
 	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' \
-	'default_dtb=$(if $(LINUX_DEFAULT_DTB),$(LINUX_DEFAULT_DTB),xiangshan)' \
+	'default_dtb=$(or $(LINUX_DEFAULT_DTB),$(1),xiangshan)' \
 	'dts_isa_config=$(DTS_ISA_CONFIG)' \
 	'dts_bootargs=$(DTS_BOOTARGS)' | sha256sum | cut -d ' ' -f 1)
-
-MULTIHART_SUPPORTED_HARTS = $(shell seq 2 128)
-ifeq ($(filter 1,$(MULTIHART)),1)
-ifeq ($(filter $(HARTS),$(MULTIHART_SUPPORTED_HARTS)),)
-$(error HARTS must be an integer in the range 2..128 when MULTIHART=1)
-endif
-ifeq ($(strip $(DEFAULT_DTB)),)
-$(error DEFAULT_DTB must be specified when MULTIHART=1; use the complete DTS basename without .dts.in)
-endif
-endif
 
 # Download buildroot
 #
@@ -249,6 +229,9 @@ $(SBI_BIN): scripts/build-sbi.sh scripts/dts-config.sh $(GCPT_DTS_SOURCES) bootl
 	DTS_TEMPLATE_DIR="$(abspath $(DTS_DIR))" \
 	bash scripts/build-sbi.sh bootloader/opensbi $(SBI_BUILD_DIR)
 
+linux_build_output = $(if $(wildcard workloads/linux/$(1)/multihart.conf),common.stamp,rootfs.cpio)
+
+# The optional second argument selects a workload-specific default device tree.
 define add_workload_linux
 # Download files
 build/linux-workloads/$(1)/download/sentinel: $$(shell find $$(abspath workloads/linux/$(1)) -iname 'links.txt')
@@ -261,24 +244,34 @@ build/linux-workloads/$(1)/rootfs-vars.$(LINUX_ROOTFS_BUILD_VARS_HASH).stamp:
 	rm -f "$$(@D)"/rootfs-vars.*.stamp
 	touch "$$@"
 
-build/linux-workloads/$(1)/rootfs.cpio: $$(shell find $$(abspath workloads/linux/$(1))) $(TOOLCHAIN_WRAPPER) build/linux-workloads/$(1)/download/sentinel scripts/build-workload-linux.sh scripts/package-multihart-rootfs.py build/linux-workloads/$(1)/rootfs-vars.$(LINUX_ROOTFS_BUILD_VARS_HASH).stamp
+# Keep an unmodified application tree for changes to the launch declaration.
+build/linux-workloads/$(1)/rootfs.cpio: $(WORKLOAD_MULTIHART_INPUTS)
+ifeq ($(call linux_build_output,$(1)),common.stamp)
+build/linux-workloads/$(1)/rootfs.cpio: build/linux-workloads/$(1)/common.stamp workloads/linux/$(1)/multihart.conf
+	bash scripts/build-workload-linux.sh workloads/linux/$(1) $$(@D) --package
+endif
+
+build/linux-workloads/$(1)/$(call linux_build_output,$(1)): \
+		$$(shell find $$(abspath workloads/linux/$(1)) ! -path $$(abspath workloads/linux/$(1)/multihart.conf)) $(TOOLCHAIN_WRAPPER) \
+		build/linux-workloads/$(1)/download/sentinel scripts/build-workload-linux.sh build/linux-workloads/$(1)/rootfs-vars.$(LINUX_ROOTFS_BUILD_VARS_HASH).stamp
 	CROSS_COMPILE="$$(abspath $(BUILDROOT_DIR)/output/host/bin)/riscv64-linux-" \
 	SYSROOT_DIR="$$(abspath $(BUILDROOT_DIR)/output/staging)" \
 	BUILDROOT_DIR="$$(abspath $(BUILDROOT_DIR))" \
 	MULTIHART="$$(MULTIHART)" \
 	HARTS="$$(HARTS)" \
-	bash scripts/build-workload-linux.sh workloads/linux/$(1) build/linux-workloads/$(1)
+	bash scripts/build-workload-linux.sh workloads/linux/$(1) $$(@D) $$(if $$(filter common.stamp,$$(@F)),--stage)
 
 # Build all-in-one firmware
-build/linux-workloads/$(1)/firmware-vars.$(LINUX_FIRMWARE_BUILD_VARS_HASH).stamp:
+LINUX_FIRMWARE_VARS_STAMP_$(1) := build/linux-workloads/$(1)/firmware-vars.$(call linux_firmware_vars_hash,$(2)).stamp
+$$(LINUX_FIRMWARE_VARS_STAMP_$(1)):
 	mkdir -p "$$(@D)"
 	rm -f "$$(@D)"/firmware-vars.*.stamp
 	touch "$$@"
 
-build/linux-workloads/$(1)/$(LINUX_FIRMWARE_FILENAME): $(GCPT_DTS_SOURCES) $(GCPT_BIN) scripts/build-sbi.sh scripts/dts-config.sh scripts/build-firmware-linux.sh build/linux-workloads/$(1)/rootfs.cpio $(LINUX_IMAGE) $(SBI_BIN) build/linux-workloads/$(1)/firmware-vars.$(LINUX_FIRMWARE_BUILD_VARS_HASH).stamp
+build/linux-workloads/$(1)/$(LINUX_FIRMWARE_FILENAME): $(GCPT_DTS_SOURCES) $(GCPT_BIN) scripts/build-sbi.sh scripts/dts-config.sh scripts/build-firmware-linux.sh build/linux-workloads/$(1)/rootfs.cpio $(LINUX_IMAGE) $(SBI_BIN) $$(LINUX_FIRMWARE_VARS_STAMP_$(1))
 	CROSS_COMPILE="$$(abspath $(BUILDROOT_DIR)/output/host/bin)/riscv64-linux-" \
 	DTC="$$(abspath $(BUILDROOT_DIR)/output/host/bin)/dtc" \
-	DEFAULT_DTB="$(LINUX_DEFAULT_DTB)" \
+	DEFAULT_DTB="$(or $(LINUX_DEFAULT_DTB),$(2))" \
 	FIRMWARE_OUTPUT="$$(abspath $$@)" \
 	MULTIHART="$$(MULTIHART)" \
 	HARTS="$$(HARTS)" \
@@ -326,7 +319,7 @@ AM_WORKLOAD_DIRS := $(patsubst workloads/am/%/build.sh,%,$(wildcard workloads/am
 LINUX_GENERIC_WORKLOADS := $(sort $(filter-out $(LINUX_WORKLOAD_RULE_DIRS),$(LINUX_WORKLOAD_DIRS)))
 AM_GENERIC_WORKLOADS := $(sort $(filter-out $(AM_WORKLOAD_RULE_DIRS),$(AM_WORKLOAD_DIRS)))
 # QEMU support covers the Linux workloads with QEMU-compatible firmware flows.
-QEMU_SUPPORTED_LINUX_WORKLOADS := coremark spec2006 spec2017
+QEMU_SUPPORTED_LINUX_WORKLOADS := coremark spec2006 spec2017 $(patsubst workloads/linux/%/multihart.conf,%,$(wildcard workloads/linux/*/multihart.conf))
 LINUX_ENABLED_GENERIC_WORKLOADS := $(if $(filter qemu,$(PLATFORM)),$(filter $(QEMU_SUPPORTED_LINUX_WORKLOADS),$(LINUX_GENERIC_WORKLOADS)),$(LINUX_GENERIC_WORKLOADS))
 LINUX_WORKLOAD_RULE_FILES := $(if $(filter qemu,$(PLATFORM)),$(wildcard $(foreach workload,$(QEMU_SUPPORTED_LINUX_WORKLOADS),workloads/linux/$(workload)/rules.mk)),$(wildcard workloads/linux/*/rules.mk))
 

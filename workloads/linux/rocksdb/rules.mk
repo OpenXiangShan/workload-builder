@@ -21,10 +21,11 @@ ROCKSDB_DEFAULT_OPS_timeseries := 61688204
 ROCKSDB_DEFAULT_OPS_mixgraph := 95868744
 ROCKSDB_DEFAULT_DTB ?= $(if $(DEFAULT_DTB),$(DEFAULT_DTB),xiangshan-fpga-noAIA)
 ROCKSDB_BUILDROOT_DIR ?= $(abspath $(if $(BUILDROOT_DIR),$(BUILDROOT_DIR),$(ROCKSDB_REPO_ROOT)/build/buildroot))
-ROCKSDB_LINUX_IMAGE ?= $(abspath $(if $(LINUX_IMAGE),$(LINUX_IMAGE),$(ROCKSDB_BUILDROOT_DIR)/output/images/Image))
-ROCKSDB_GCPT_BIN ?= $(abspath $(if $(GCPT_BIN),$(GCPT_BIN),$(ROCKSDB_REPO_ROOT)/build/LibCheckpointAlpha/build/gcpt.bin))
+# Keep the top-level targets relative so Make can build them on a fresh checkout.
+ROCKSDB_LINUX_IMAGE ?= $(if $(LINUX_IMAGE),$(LINUX_IMAGE),$(ROCKSDB_BUILDROOT_DIR)/output/images/Image)
+ROCKSDB_GCPT_BIN ?= $(if $(GCPT_BIN),$(GCPT_BIN),$(ROCKSDB_REPO_ROOT)/build/LibCheckpointAlpha/build/gcpt.bin)
 ROCKSDB_SBI_BUILD_DIR ?= $(abspath $(if $(SBI_BUILD_DIR),$(SBI_BUILD_DIR),$(ROCKSDB_REPO_ROOT)/build/opensbi))
-ROCKSDB_SBI_BIN ?= $(abspath $(if $(SBI_BIN),$(SBI_BIN),$(ROCKSDB_SBI_BUILD_DIR)/build/platform/generic/firmware/fw_jump.bin))
+ROCKSDB_SBI_BIN ?= $(if $(SBI_BIN),$(SBI_BIN),$(ROCKSDB_SBI_BUILD_DIR)/build/platform/generic/firmware/fw_jump.bin)
 ROCKSDB_CROSS_COMPILE ?= $(if $(CROSS_COMPILE),$(CROSS_COMPILE),riscv64-unknown-linux-gnu-)
 ROCKSDB_SYSROOT_DIR ?=
 ROCKSDB_MARCH ?= rva23u64

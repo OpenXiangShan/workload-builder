@@ -1,0 +1,24 @@
+--- a/tcmalloc/parameters.cc
++++ b/tcmalloc/parameters.cc
+@@ -237,8 +237,7 @@
+ ABSL_CONST_INIT std::atomic<double>
+     Parameters::per_cpu_caches_dynamic_slab_shrink_threshold_(0.4);
+ 
+-ABSL_CONST_INIT std::atomic<int64_t> Parameters::profile_sampling_interval_(
+-    kDefaultProfileSamplingInterval);
++ABSL_CONST_INIT std::atomic<int64_t> Parameters::profile_sampling_interval_(0);
+ 
+ ABSL_CONST_INIT std::atomic<bool>
+     Parameters::use_userspace_collapse_heuristics_(false);
+--- a/tcmalloc/sampler.cc
++++ b/tcmalloc/sampler.cc
+@@ -123,8 +123,7 @@
+ size_t Sampler::RecordAllocationSlow(size_t k) {
+   if (ABSL_PREDICT_FALSE(!initialized_)) {
+     initialized_ = true;
+-    Init(static_cast<uint64_t>(absl::base_internal::CycleClock::Now()) +
+-         reinterpret_cast<uintptr_t>(this));
++    Init(1);
+     // Avoid missampling 0.
+     bytes_until_sample_ -= k + 1;
+     if (ABSL_PREDICT_TRUE(bytes_until_sample_ >= 0)) {

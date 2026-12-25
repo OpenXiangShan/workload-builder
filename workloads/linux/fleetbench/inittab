@@ -1,0 +1,2 @@
+# Fleetbench guest launcher; run.sh emits the final nemu-trap status code.
+::once:sh -c "/fleetbench/run.sh; nemu-trap 1"

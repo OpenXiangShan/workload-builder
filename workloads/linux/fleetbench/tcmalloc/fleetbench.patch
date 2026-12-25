@@ -1,0 +1,84 @@
+--- a/fleetbench/common/common.cc
++++ b/fleetbench/common/common.cc
+@@ -25,7 +25,6 @@
+ #include <utility>
+ #include <vector>
+ 
+-#include "tools/cpp/runfiles/runfiles.h"
+ #include "absl/base/const_init.h"
+ #include "absl/container/btree_map.h"
+ #include "absl/flags/flag.h"
+@@ -40,7 +39,6 @@
+ #include "benchmark/benchmark.h"
+ 
+ #include "absl/log/log.h"
+-using bazel::tools::cpp::runfiles::Runfiles;
+ 
+ ABSL_FLAG(bool, fixed_seed, true,
+           "Use a fixed seed for random number generation. The seed can be "
+@@ -167,14 +165,7 @@
+ 
+ std::string GetFleetbenchRuntimePath(const absl::string_view path) {
+   //github.com/bazelbuild/bazel/blob/master/tools/cpp/runfiles/runfiles_src.h
+-  std::string error;
+   std::filesystem::path program_path = GetSelfPath();
+-  auto runfiles = Runfiles::Create(program_path.string(), &error);
+-  if (runfiles != nullptr) {
+-    return runfiles->Rlocation(
+-        absl::StrCat("com_google_fleetbench/fleetbench/", path));
+-  }
+-  // Fall back to looking in the current directory.
+   std::filesystem::path runtime_path = program_path.parent_path() / path;
+   CHECK(std::filesystem::is_directory(runtime_path))
+       << "Runtime path not found: " << runtime_path;
+--- a/fleetbench/tcmalloc/empirical_driver.cc
++++ b/fleetbench/tcmalloc/empirical_driver.cc
+@@ -53,7 +53,7 @@
+ // value, as at the end of the replay, additional operations are performed to
+ // bring the number of live objects back to where it was at the start of the
+ // replay.
+-static constexpr size_t kRecordAndReplayBufferSizeTarget = 1'000'000;
++static constexpr size_t kRecordAndReplayBufferSizeTarget = 200'000;
+ // Number of bytes to try to release from the page heap per second.
+ static constexpr int64_t kEmpiricalMallocReleaseBytesPerSec = 0;
+ // Number of replays of the entire trace to warm up the benchmark before the
+@@ -107,11 +107,11 @@
+     done_recording_ = true;
+   }
+ 
+-  void ReplayTrace(benchmark::State& state, bool warmup = false) {
++  void ReplayTrace(benchmark::State* state = nullptr) {
+     DCHECK(done_recording_);
+     load_.ReplayTrace();
+ 
+-    if (!warmup) state.PauseTiming();
++    if (state) state->PauseTiming();
+ 
+     auto allocated = load_.total_bytes_allocated();
+     load_bytes_allocated_.store(allocated, std::memory_order_relaxed);
+@@ -126,7 +126,7 @@
+ 
+     load_.PrepareNextReplay();
+ 
+-    if (!warmup) state.ResumeTiming();
++    if (state) state->ResumeTiming();
+   }
+ 
+   size_t TraceLength() { return load_.TraceLength(); }
+@@ -227,14 +227,14 @@
+   // as that feature calls Teardown and Setup after the warm-up phase, which
+   // resets the state that we want to establish with the warm-up.
+   for (int i = 0; i < kNumWarmUpReplays; i++) {
+-    sim_threads[thread_idx]->ReplayTrace(state, /*warmup=*/true);
++    sim_threads[thread_idx]->ReplayTrace();
+   }
+ 
+   size_t bytes_warm_up = sim_threads[thread_idx]->total_bytes_allocated();
+   size_t allocations_warm_up = sim_threads[thread_idx]->load_allocations();
+ 
+   while (state.KeepRunningBatch(sim_threads[thread_idx]->TraceLength())) {
+-    sim_threads[thread_idx]->ReplayTrace(state);
++    sim_threads[thread_idx]->ReplayTrace(&state);
+   }
+ 
+   size_t bytes =
