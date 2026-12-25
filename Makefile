@@ -58,6 +58,8 @@ $(LINUX_IMAGE): $(TOOLCHAIN_WRAPPER) $(BUILDROOT_CONFIG_STAMP) br2-external/boar
 	$(MAKE) -C $(BUILDROOT_DIR) BR2_EXTERNAL=$(abspath br2-external) $(BUILDROOT_DEFCONFIG)
 	$(MAKE) -C $(BUILDROOT_DIR) BR2_EXTERNAL=$(abspath br2-external)
 
+include scripts/virt.mk
+
 # Build GCPT. Single-core firmware keeps LibCheckpointAlpha; LibCheckpoint is
 # used for the QEMU multi-hart checkpoint format.
 SBI_BUILD_DIR := $(if $(filter 1,$(MULTIHART)),build/opensbi-multihart,build/opensbi)

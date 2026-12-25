@@ -167,6 +167,43 @@ reuses Buildroot BusyBox for `chrt` inside a chroot. Set
 `WORKLOAD_CHRT_BUSYBOX` to override the executable. The kernel RT bandwidth
 budget is unchanged.
 
+### Virtualization (nested KVM)
+
+Package an existing workload firmware as a nested KVM Guest without changing
+existing workloads:
+
+```shell
+make linux/hello
+make virt bin=build/linux-workloads/hello/fw_payload.bin
+make virt bin=build/images/spec2006/bin
+```
+
+Passing a directory packages each direct child `*.bin`. Linux inputs extract
+the kernel and initramfs via the embedded FDT and reuse the local Buildroot
+target filesystem (build input and virtual package with the same Buildroot
+config). Set `elf=<path>` to override optional workload ELF discovery.
+Bare-metal `.bin` inputs must target QEMU `virt`, load at `0x80000000`, and
+emit `VIRT_WORKLOAD_EXIT=<0..255>` on serial.
+
+Packaged Guest ELFs redirect NEMU traps through a static `ptrace` launcher that
+forwards profiling markers (`256`/`257`) and reports exit status over serial
+for the Host KVM runner to forward to `nemu-trap`. The outer simulator must
+support the RISC-V hypervisor extension. Outputs are written under
+`build/virt/<case>/` (`guest/`, `host/`, `manifest.json`). Defaults:
+`VIRT_GUEST_HARTS=1`, `VIRT_GUEST_MEMORY=8G`, `VIRT_QEMU_START_TIMEOUT=120`,
+and Host DTB `xiangshan-fpga-noAIA-mem16g-novec` (`PLATFORM=nemu`) or
+`xiangshan-qemu-nemu-mem16g` (`PLATFORM=qemu`, override via `VIRT_HOST_DTB`).
+
+Run a QEMU Host package with matching memory, or merge virtual packages into an
+existing image export:
+
+```shell
+QEMU_BIN=path/to/qemu-system-riscv64 QEMU_MEMORY=16G \
+  bash scripts/run-qemu.sh build/virt/hello/host/fw_payload.qemu.bin
+make virt-images IMAGE_DIR=build/images/spec2006 VIRT_DIR=build/virt \
+  VIRT_IMAGE_DIR=build/images/spec2006-virt
+```
+
 ## Workload Compatibility
 
 Not all workloads can run on all NEMU or QEMU configurations. QEMU support is
