@@ -111,12 +111,13 @@ window `[0x80300000, 0x88600000)` and load Linux at `0x88600000`. Multi-hart
 builds default `GCPT_SERIAL_PORT` to the QEMU 16550A TX register at
 `0x310b0000`; the build passes it to LibCheckpoint as `CONFIG_SERIAL_PORT`.
 
-DaCapo, Renaissance and MySQL BenchBase share one process tree across harts;
+DaCapo, Renaissance, MySQL BenchBase and the [database suite](workloads/linux/db/README.md)
+share one process tree across harts.
 Fleetbench, Verilator and DPDK run one CPU-pinned task per hart. Their
 `multihart.conf` selects `MULTIHART_MODE=shared|parallel`, optional
 `MULTIHART_ENTRY` (default `run.sh`), and `MULTIHART_ROI_MODE`:
 
-- `broadcast` (DaCapo, Renaissance, MySQL BenchBase) forwards the application
+- `broadcast` (DaCapo, Renaissance, MySQL BenchBase, db) forwards the application
   marker to harts 1 through HARTS−1, then hart 0. QEMU counts BBV and SimPoint
   checkpoint intervals on hart 0. This does not synchronize application threads.
 - `barrier` (Fleetbench) waits for all tasks after warmup. Hart 0 marks last.
@@ -140,7 +141,7 @@ without workload-name dispatch.
 
 ### Optional scheduling
 
-The six suites accept `WORKLOAD_CPUS` (a guest CPU list, empty by default)
+These suites accept `WORKLOAD_CPUS` (a guest CPU list, empty by default)
 and `WORKLOAD_RT_POLICY=off|fifo|rr` (default `off`). FIFO and RR use
 `WORKLOAD_RT_PRIORITY=50` by default and accept explicit priorities 1..99.
 `WORKLOAD_POLICY_DEBUG=1` reports the effective settings when scheduling is
@@ -156,7 +157,11 @@ Parallel workloads always need every hart in the list because each task
 stays on its assigned hart. A four-hart build can use
 `WORKLOAD_CPUS=0-3 WORKLOAD_RT_POLICY=fifo`.
 
-MySQL also accepts `MYSQL_BENCHBASE_SERVER_CPUS=0`,
+The `db` suite uses `DB_SERVER_CPUS=0 DB_CLIENT_CPUS=1-3` to isolate the
+server from three BenchBase terminals or sysbench clients. Build all six
+PostgreSQL and MariaDB cases with `make db-images`.
+
+MySQL BenchBase also accepts `MYSQL_BENCHBASE_SERVER_CPUS=0`,
 `MYSQL_BENCHBASE_CLIENT_CPUS=1-3` and `MYSQL_BENCHBASE_TERMINALS` (1..128).
 Role masks must be disjoint subsets of the guest CPU pool allowed by
 `WORKLOAD_CPUS`. Their union must include hart 0 during multi-hart profiling.
@@ -170,7 +175,7 @@ budget is unchanged.
 ## Workload Compatibility
 
 Not all workloads can run on all NEMU or QEMU configurations. QEMU support is
-available for `linux/coremark`, `linux/spec2006`, `linux/spec2017`, and the six
+available for `linux/coremark`, `linux/spec2006`, `linux/spec2017`, and the
 suites listed above. RVV workloads require the vector ISA extension, and
 hypervisor workloads require the hypervisor ISA extension.
 

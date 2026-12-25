@@ -1,0 +1,5 @@
+libaio1t64_0.3.113-8+b1_riscv64.deb https://snapshot.debian.org/archive/debian/20241030T150311Z/pool/main/liba/libaio/libaio1t64_0.3.113-8+b1_riscv64.deb 8d3aa6e512dce032522dc9bbd18f8f7bec0ef1af09ea57f2202b6c708ebb2eb0
+libluajit-5.1-2_2.1.0+openresty20250117-2_riscv64.deb https://snapshot.debian.org/archive/debian/20250207T212853Z/pool/main/l/luajit/libluajit-5.1-2_2.1.0+openresty20250117-2_riscv64.deb d1f4988c1088398de5af6941cbdaf65124b879b115ea7d09c6a539179b8c7741
+libluajit-5.1-common_2.1.0+openresty20250117-2_all.deb https://snapshot.debian.org/archive/debian/20250207T212853Z/pool/main/l/luajit/libluajit-5.1-common_2.1.0+openresty20250117-2_all.deb 4e3434e50f7a5b54454217e18bd7ce0c03296d21bcb4f2e0ad8d44dbcc7b3f4f
+libmariadb3_11.8.9+ds-0+deb13u1_riscv64.deb https://snapshot.debian.org/archive/debian/20261114T202348Z/pool/main/m/mariadb/libmariadb3_11.8.9+ds-0+deb13u1_riscv64.deb ce12f6c6e1ee6164bcfd3a78c1e533b5ea94c9c683e402fe30b399722f156b99
+sysbench_1.0.20+ds-7_riscv64.deb https://snapshot.debian.org/archive/debian/20241121T204946Z/pool/main/s/sysbench/sysbench_1.0.20+ds-7_riscv64.deb 768b1bf3b9ef5aa2010c10609c0bee7dbba4ec0423463a03676f71d2a7c8c78c

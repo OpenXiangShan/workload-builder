@@ -1,0 +1,70 @@
+--- a/src/main/java/com/oltpbenchmark/ThreadBench.java
++++ b/src/main/java/com/oltpbenchmark/ThreadBench.java
+@@ -271,4 +271,14 @@
+             State state = testState.getState();
+             if (state == State.WARMUP && now >= warmup) {
++                long ok = workers.stream().mapToLong(Worker::warmupSuccess).sum();
++                if (ok <= 0) throw new IllegalStateException("No warmup transactions");
++                System.out.println("BENCHBASE_WARMUP_OK transactions=" + ok);
++                try {
++                    if (new ProcessBuilder("/db/begin-roi.sh").inheritIO().start().waitFor() != 0)
++                        throw new IllegalStateException("ROI marker failed");
++                } catch (java.io.IOException | InterruptedException ex) {
++                    throw new IllegalStateException(ex);
++                }
++                now = System.nanoTime();
+                 synchronized (testState) {
+                     if (phase != null && phase.isLatencyRun()) {
+@@ -341,4 +351,10 @@
+             }
+
++            long ok = results.getSuccess().getSampleCount();
++            if (ok <= 0 || ok > requests || results.getError().getSampleCount() != 0
++                    || results.getUnknown().getSampleCount() != 0) {
++                throw new IllegalStateException("Invalid BenchBase results: " + ok + "/" + requests);
++            }
++            System.out.printf("BENCHBASE_ROI_OK transactions=%d measured=%d%n", ok, requests);
+             return (results);
+         } catch (InterruptedException e) {
+--- a/src/main/java/com/oltpbenchmark/api/Worker.java
++++ b/src/main/java/com/oltpbenchmark/api/Worker.java
+@@ -60,4 +60,8 @@
+     private final Histogram<TransactionType> txnUnknown = new Histogram<>();
+     private final Histogram<TransactionType> txnSuccess = new Histogram<>();
++    private volatile long warmupSuccess;
++    private boolean committed;
++
++    public long warmupSuccess() { return warmupSuccess; }
+     private final Histogram<TransactionType> txnAbort = new Histogram<>();
+     private final Histogram<TransactionType> txnRetry = new Histogram<>();
+@@ -280,4 +284,5 @@
+                 long start = System.nanoTime();
+
++                committed = false;
+                 doWork(configuration.getDatabaseType(), transactionType);
+
+@@ -288,4 +293,5 @@
+                 State postState = workloadState.getGlobalState();
+
++                if (postState == State.WARMUP && committed) warmupSuccess++;
+                 switch (postState) {
+                     case MEASURE:
+@@ -305,4 +311,5 @@
+                         }
+                         if (preState == MEASURE && postPhase.getId() == prePhase.getId()) {
++                            if (committed) this.txnSuccess.put(transactionType);
+                             latencies.addLatency(transactionType.getId(), start, end, this.id, prePhase.getId());
+                             intervalRequests.incrementAndGet();
+@@ -425,4 +432,5 @@
+
+                     conn.commit();
++                    committed = status == TransactionStatus.SUCCESS;
+
+                     break;
+@@ -466,5 +474,5 @@
+                     switch (status) {
+                         case UNKNOWN -> this.txnUnknown.put(transactionType);
+-                        case SUCCESS -> this.txnSuccess.put(transactionType);
++                        case SUCCESS -> { } // Count only commits fully inside the measurement window.
+                         case USER_ABORTED -> this.txnAbort.put(transactionType);
+                         case RETRY -> this.txnRetry.put(transactionType);
