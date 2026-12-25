@@ -44,8 +44,11 @@ PostgreSQL profile's pinned jars. Building sysbench needs no JDK.
 Each guest starts one local database in tmpfs. PostgreSQL 17 runs initdb and
 the postmaster as postgres. The loopback-only server trusts local connections
 inside the disposable guest. MariaDB uses a local socket for administration.
-The guest checks readiness and waits for a clean server exit and shutdown log
-before reporting success.
+The guest checks readiness, disables Linux RT bandwidth throttling
+(`sched_rt_runtime_us=-1`) when `WORKLOAD_RT_POLICY` is `fifo` or `rr`, and
+exits immediately after ROI validation when `PROFILING=1` so `nemu-trap 258`
+and `GOOD TRAP` stop profiling before server shutdown. With `PROFILING=0`, it
+shuts down the server and verifies the shutdown log before reporting success.
 
 * BenchBase reuses the MySQL suite's transaction mixes, READ COMMITTED isolation,
   timing and scale defaults. A separate JVM creates and loads the schema.

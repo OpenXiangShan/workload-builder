@@ -26,4 +26,7 @@ for proc in /proc/[0-9]*; do
         echo
     fi
 done
+if [ -r /proc/sys/kernel/sched_rt_runtime_us ]; then
+    echo "DB_RT_RUNTIME sched_rt_runtime_us=$(cat /proc/sys/kernel/sched_rt_runtime_us)"
+fi
 [ "$clients" -gt 0 ] && [ "$servers" -gt 0 ]

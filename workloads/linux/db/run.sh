@@ -61,6 +61,10 @@ sql 'SELECT 1' >/work/probe.log 2>&1
 create_database
 echo "DB_READY engine=$engine pid=$pid"
 . "/db/$driver.sh"
+if [ "$profiling" = 1 ]; then
+    echo "DB_ROI_DONE case=$name"
+    exit 0
+fi
 stop_server
 wait "$pid"
 pid=
