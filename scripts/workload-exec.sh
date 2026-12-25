@@ -31,6 +31,9 @@ case "${WORKLOAD_RT_POLICY:-off}" in
         esac
         [ "$priority" -ge 1 ] && [ "$priority" -le 99 ] || exit 2
         case "$WORKLOAD_RT_POLICY" in fifo) option=-f ;; rr) option=-r ;; esac
+        if [ -w /proc/sys/kernel/sched_rt_runtime_us ]; then
+            printf '%s\n' -1 > /proc/sys/kernel/sched_rt_runtime_us
+        fi
         sched_chrt "$option" -p "$priority" "$$" >/dev/null
         ;;
     *) echo "RT policy must be off, fifo or rr" >&2; exit 2 ;;
@@ -39,7 +42,12 @@ if [ "${WORKLOAD_POLICY_DEBUG:-0}" = 1 ]; then
     {
         echo "WORKLOAD_POLICY role=$role pid=$$ cpus=$cpus policy=${WORKLOAD_RT_POLICY:-off}"
         "$workload_bb" taskset -pc "$$"
-        if [ "${WORKLOAD_RT_POLICY:-off}" != off ]; then sched_chrt -p "$$"; fi
+        if [ "${WORKLOAD_RT_POLICY:-off}" != off ]; then
+            sched_chrt -p "$$"
+            if [ -r /proc/sys/kernel/sched_rt_runtime_us ]; then
+                echo "sched_rt_runtime_us=$(cat /proc/sys/kernel/sched_rt_runtime_us)"
+            fi
+        fi
     } >/dev/console
 fi
 exec "$@"
