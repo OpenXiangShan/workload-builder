@@ -85,13 +85,15 @@ int main(int argc, char **argv)
                 fail("PTRACE_PEEKTEXT");
             uint32_t insn = (uint32_t)word;
             if (insn == 0x0005000b || insn == 0x0000000b) {
-                unsigned long code = regs.a0;
+                unsigned long code = insn == 0x0000000b ? 0 : regs.a0;
                 if (code != 256 && code != 257 && code != 258) {
                     finish(code <= 255 ? (int)code : 1);
                 }
                 /* NEMU accepts 256/257; 258 must not terminate a NEMU run. */
-                if (code != 258)
-                    asm volatile("mv a0, %0; .word 0x0005006b" : : "r"(code) : "a0");
+                if (code != 258) {
+                    register unsigned long a0 asm("a0") = code;
+                    asm volatile(".word 0x0005006b" : : "r"(a0));
+                }
                 regs.pc += 4;
                 if (ptrace(PTRACE_SETREGSET, pid, (void *)NT_PRSTATUS, &iov) < 0)
                     fail("PTRACE_SETREGSET");
