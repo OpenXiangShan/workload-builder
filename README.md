@@ -138,6 +138,35 @@ The legacy `copies` mode takes `MULTIHART_COPIES_ROOT_ENV` and
 `MULTIHART_COPIES_ENTRY_ROI` from workload rules, preserving SPEC's scripts
 without workload-name dispatch.
 
+### Optional scheduling
+
+The six suites accept `WORKLOAD_CPUS` (a guest CPU list, empty by default)
+and `WORKLOAD_RT_POLICY=off|fifo|rr` (default `off`). FIFO and RR use
+`WORKLOAD_RT_PRIORITY=50` by default and accept explicit priorities 1..99.
+`WORKLOAD_POLICY_DEBUG=1` reports the effective settings when scheduling is
+enabled. Application threads inherit the policy at exec. Unconfigured images
+install no scheduling helpers and execute the original commands directly.
+Single-hart Verilator retains its original `nemu-exec` entry by default and
+uses `nemu-exec` to start the scheduling script when configured.
+
+Packaging checks affinity against the guest hart count. For multi-hart
+profiling, an explicit CPU list must include hart 0, the QEMU BBV and
+SimPoint reference. Shared workloads may omit it with `PROFILING=0`.
+Parallel workloads always need every hart in the list because each task
+stays on its assigned hart. A four-hart build can use
+`WORKLOAD_CPUS=0-3 WORKLOAD_RT_POLICY=fifo`.
+
+MySQL also accepts `MYSQL_BENCHBASE_SERVER_CPUS=0`,
+`MYSQL_BENCHBASE_CLIENT_CPUS=1-3` and `MYSQL_BENCHBASE_TERMINALS` (1..128).
+Role masks must be disjoint subsets of the guest CPU pool allowed by
+`WORKLOAD_CPUS`. Their union must include hart 0 during multi-hart profiling.
+Client CPU count sets JVM concurrency and multi-hart terminals. Single-hart
+case defaults are preserved.
+The packager installs helpers in the declared `MULTIHART_TRAP_ROOT` and
+reuses Buildroot BusyBox for `chrt` inside a chroot. Set
+`WORKLOAD_CHRT_BUSYBOX` to override the executable. The kernel RT bandwidth
+budget is unchanged.
+
 ## Workload Compatibility
 
 Not all workloads can run on all NEMU or QEMU configurations. QEMU support is

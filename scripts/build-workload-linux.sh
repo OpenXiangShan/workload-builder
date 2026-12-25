@@ -50,7 +50,7 @@ else
         exit 0
     fi
 fi
-if [[ "${MULTIHART:-0}" == "1" ]]; then
+if [[ "${MULTIHART:-0}" == 1 || -n "${WORKLOAD_CPUS:-}" || "${WORKLOAD_RT_POLICY:-off}" != off ]]; then
     bash "$SCRIPT_DIR/package-multihart.sh" "$WORKLOAD_DIR" "$PKG_DIR" "${HARTS:-2}" "${PROFILING:-0}"
 fi
 pack-cpio "$PKG_DIR" "$WORKLOAD_BUILD_DIR/rootfs.cpio"

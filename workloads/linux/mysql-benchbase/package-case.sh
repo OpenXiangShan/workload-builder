@@ -65,6 +65,12 @@ python3 "$workload_dir/gen_benchbase_xml.py" \
 
 bash "$workload_dir/../../../scripts/package-multihart.sh" "$workload_dir" "$work_case" "${HARTS:-2}" "$profiling"
 
+if [ -n "${WORKLOAD_CPUS:-}${MYSQL_BENCHBASE_SERVER_CPUS:-}${MYSQL_BENCHBASE_CLIENT_CPUS:-}${MYSQL_BENCHBASE_TERMINALS:-}" ] || [ "${WORKLOAD_RT_POLICY:-off}" != off ]; then
+    source "$workload_dir/multihart.conf"
+    PROFILING="$profiling" MULTIHART_TRAP_ROOT="$MULTIHART_TRAP_ROOT" \
+        python3 "$workload_dir/package-scheduling.py" "$work_case"
+fi
+
 mkdir -p "$case_build_dir"
 rm -f -- "$cpio_tmp"
 (

@@ -30,11 +30,14 @@ if [[ -f "$VERILATOR_GUEST_EMU.meta" ]]; then
     install -Dm 644 "$VERILATOR_GUEST_EMU.meta" "$PKG_DIR/verilator/emu.meta"
 fi
 
-if [ "${MULTIHART:-0}" = 1 ]; then
+if [ "${MULTIHART:-0}" = 1 ] || [ -n "${WORKLOAD_CPUS:-}" ] || [ "${WORKLOAD_RT_POLICY:-off}" != off ]; then
     install -Dm755 "$WORKLOAD_DIR/run.sh" "$PKG_DIR/verilator/run.sh"
     mkdir -p "$PKG_DIR/etc/default"
     printf 'VERILATOR_MAX_CYCLES=%q\nVERILATOR_RAM_SIZE=%q\n' \
         "$max_cycles" "$ram_size" > "$PKG_DIR/etc/default/verilator"
+    if [ "${MULTIHART:-0}" != 1 ]; then
+        echo '::sysinit:nemu-exec /bin/sh /verilator/run.sh' > "$PKG_DIR/etc/inittab"
+    fi
     exit 0
 fi
 

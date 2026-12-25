@@ -2,6 +2,12 @@ MYSQL_BENCHBASE_WORKLOAD_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 MYSQL_BENCHBASE_REPO_ROOT := $(abspath $(MYSQL_BENCHBASE_WORKLOAD_DIR)/../../..)
 MYSQL_BENCHBASE_SCRIPTS_DIR := $(MYSQL_BENCHBASE_REPO_ROOT)/scripts
 include $(MYSQL_BENCHBASE_SCRIPTS_DIR)/workload-multihart.mk
+# Database-specific partitioning is separate from the generic run policy.
+MYSQL_BENCHBASE_SERVER_CPUS ?=
+MYSQL_BENCHBASE_CLIENT_CPUS ?=
+MYSQL_BENCHBASE_TERMINALS ?=
+export MYSQL_BENCHBASE_SERVER_CPUS MYSQL_BENCHBASE_CLIENT_CPUS MYSQL_BENCHBASE_TERMINALS
+MYSQL_BENCHBASE_SCHEDULING_VARS = $(if $(strip $(MYSQL_BENCHBASE_SERVER_CPUS)$(MYSQL_BENCHBASE_CLIENT_CPUS)$(MYSQL_BENCHBASE_TERMINALS)),server=$(MYSQL_BENCHBASE_SERVER_CPUS);client=$(MYSQL_BENCHBASE_CLIENT_CPUS);terminals=$(MYSQL_BENCHBASE_TERMINALS))
 MYSQL_BENCHBASE_DTS_DIR := $(MYSQL_BENCHBASE_REPO_ROOT)/build/generated-dts
 MYSQL_BENCHBASE_BUILD_DIR ?= $(MYSQL_BENCHBASE_REPO_ROOT)/build/linux-workloads/mysql-benchbase
 MYSQL_BENCHBASE_IMAGE_DIR ?= $(MYSQL_BENCHBASE_REPO_ROOT)/build/images/mysql-benchbase
@@ -32,7 +38,8 @@ MYSQL_BENCHBASE_XML_GENERATOR := $(MYSQL_BENCHBASE_WORKLOAD_DIR)/gen_benchbase_x
 MYSQL_BENCHBASE_DTS_SOURCES := $(MYSQL_BENCHBASE_REPO_ROOT)/dts/generate-nemu-board-dts.py $(MYSQL_BENCHBASE_REPO_ROOT)/dts/generate-workload-builder-dts.py \
 	$(MYSQL_BENCHBASE_REPO_ROOT)/dts/DTSGen.py $(MYSQL_BENCHBASE_REPO_ROOT)/dts/workload-builder-profiles.json \
 	$(wildcard $(MYSQL_BENCHBASE_REPO_ROOT)/dts/$(MYSQL_BENCHBASE_DEFAULT_DTB).dts.in)
-MYSQL_BENCHBASE_NON_COMMON_INPUTS := $(MYSQL_BENCHBASE_WORKLOAD_DIR)/multihart.conf \
+MYSQL_BENCHBASE_NON_COMMON_INPUTS := $(MYSQL_BENCHBASE_WORKLOAD_DIR)/package-scheduling.py \
+	$(MYSQL_BENCHBASE_WORKLOAD_DIR)/multihart.conf \
 	$(MYSQL_BENCHBASE_WORKLOAD_DIR)/README.md $(MYSQL_BENCHBASE_WORKLOAD_DIR)/links.txt \
 	$(MYSQL_BENCHBASE_WORKLOAD_DIR)/rules.mk $(MYSQL_BENCHBASE_PACKAGE_HELPER) $(MYSQL_BENCHBASE_XML_GENERATOR)
 MYSQL_BENCHBASE_COMMON_INPUTS := $(filter-out $(MYSQL_BENCHBASE_NON_COMMON_INPUTS),$(shell find $(MYSQL_BENCHBASE_WORKLOAD_DIR) -type f 2>/dev/null))
@@ -60,7 +67,7 @@ endif
 MYSQL_BENCHBASE_FIRMWARE_VARS_HASH := $(shell printf '%s\n' $(if $(filter 1,$(MULTIHART)),'multihart=1' 'harts=$(HARTS)') 'default_dtb=$(MYSQL_BENCHBASE_DEFAULT_DTB)' 'dts_isa_config=$(DTS_ISA_CONFIG)' $(if $(DTS_BOOTARGS),'dts_bootargs=$(DTS_BOOTARGS)') 'dtb_min_memory_bytes=$(MYSQL_BENCHBASE_DTB_MIN_MEMORY_BYTES)' | sha256sum | cut -d ' ' -f 1)
 MYSQL_BENCHBASE_FIRMWARE_VARS_STAMP := $(MYSQL_BENCHBASE_BUILD_DIR)/mysql-benchbase-firmware-vars.$(MYSQL_BENCHBASE_FIRMWARE_VARS_HASH).stamp
 mysql_benchbase_case_seeded = $(if $(strip $(MYSQL_BENCHBASE_SEED_TAR_ABS)),1,0)
-mysql_benchbase_run_vars_hash = $(shell printf '%s\n' $(if $(WORKLOAD_MULTIHART_VARS),'multihart_config=$(WORKLOAD_MULTIHART_VARS)') 'case=$(1)' 'warmup_sec=$(MYSQL_BENCHBASE_WARMUP_SEC)' 'roi_sec=$(MYSQL_BENCHBASE_ROI_SEC)' 'scale=$(MYSQL_BENCHBASE_SCALE)' 'profiling=$(MYSQL_BENCHBASE_PROFILING)' 'seeded=$(call mysql_benchbase_case_seeded,$(1))' | sha256sum | cut -d ' ' -f 1)
+mysql_benchbase_run_vars_hash = $(shell printf '%s\n' $(if $(WORKLOAD_MULTIHART_VARS),'multihart_config=$(WORKLOAD_MULTIHART_VARS)') $(if $(MYSQL_BENCHBASE_SCHEDULING_VARS),'mysql_scheduling=$(MYSQL_BENCHBASE_SCHEDULING_VARS)') 'case=$(1)' 'warmup_sec=$(MYSQL_BENCHBASE_WARMUP_SEC)' 'roi_sec=$(MYSQL_BENCHBASE_ROI_SEC)' 'scale=$(MYSQL_BENCHBASE_SCALE)' 'profiling=$(MYSQL_BENCHBASE_PROFILING)' 'seeded=$(call mysql_benchbase_case_seeded,$(1))' | sha256sum | cut -d ' ' -f 1)
 
 ifeq ($(filter 0 1,$(MYSQL_BENCHBASE_PROFILING)),)
 $(error MYSQL_BENCHBASE_PROFILING/PROFILING must be 0 or 1)
@@ -106,7 +113,7 @@ $(MYSQL_BENCHBASE_BUILD_DIR)/$(1)/run-vars.$(call mysql_benchbase_run_vars_hash,
 		'profiling=$$(MYSQL_BENCHBASE_PROFILING)' \
 		'seeded=$$(call mysql_benchbase_case_seeded,$(1))' > "$$@"
 
-$(MYSQL_BENCHBASE_BUILD_DIR)/$(1)/rootfs.cpio: $(WORKLOAD_MULTIHART_INPUTS) $(MYSQL_BENCHBASE_WORKLOAD_DIR)/multihart.conf \
+$(MYSQL_BENCHBASE_BUILD_DIR)/$(1)/rootfs.cpio: $(if $(MYSQL_BENCHBASE_SCHEDULING_VARS),$(WORKLOAD_POLICY_INPUTS)) $(MYSQL_BENCHBASE_WORKLOAD_DIR)/package-scheduling.py $(WORKLOAD_MULTIHART_INPUTS) $(MYSQL_BENCHBASE_WORKLOAD_DIR)/multihart.conf \
 		$$(MYSQL_BENCHBASE_COMMON_STAMP) $$(MYSQL_BENCHBASE_PACKAGE_HELPER) $$(MYSQL_BENCHBASE_XML_GENERATOR) $(MYSQL_BENCHBASE_BUILD_DIR)/$(1)/run-vars.$(call mysql_benchbase_run_vars_hash,$(1)).stamp
 	@printf '[mysql-benchbase] Packaging $(1)\n'
 	@bash "$$(MYSQL_BENCHBASE_PACKAGE_HELPER)" \

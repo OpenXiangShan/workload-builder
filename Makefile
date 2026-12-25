@@ -13,7 +13,8 @@ LINUX_DEFAULT_DTB := $(if $(DEFAULT_DTB),$(DEFAULT_DTB),$(if $(filter 1,$(MULTIH
 LINUX_ROOTFS_BUILD_VARS_HASH := $(shell printf '%s\n' \
 	'multihart=$(if $(filter 1,$(MULTIHART)),1,0)' \
 	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' \
-	$(if $(filter 1,$(MULTIHART)),'roi_timeout=$(MULTIHART_ROI_TIMEOUT_SEC)' 'profiling=$(or $(PROFILING),0)') | sha256sum | cut -d ' ' -f 1)
+	$(if $(filter 1,$(MULTIHART)),'roi_timeout=$(MULTIHART_ROI_TIMEOUT_SEC)' 'profiling=$(or $(PROFILING),0)') \
+	$(if $(WORKLOAD_POLICY_ENABLED),'policy=$(WORKLOAD_POLICY_VARS)') | sha256sum | cut -d ' ' -f 1)
 linux_firmware_vars_hash = $(shell printf '%s\n' \
 	'multihart=$(if $(filter 1,$(MULTIHART)),1,0)' \
 	'harts=$(if $(filter 1,$(MULTIHART)),$(HARTS),1)' \
