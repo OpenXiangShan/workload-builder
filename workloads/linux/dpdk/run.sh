@@ -1,5 +1,7 @@
 #!/bin/sh
 
-/usr/bin/dpdk-test -l 0 -m 16 --no-pci --no-huge --no-shconf --no-telemetry \
+/usr/bin/dpdk-test -l "${WORKLOAD_CPU:-0}" -m 16 --no-pci --no-huge --no-shconf --no-telemetry \
     -- ring_autotest
-nemu-trap "$?"
+status=$?
+[ "${WORKLOAD_TASK:-0}" = 1 ] && exit "$status"
+nemu-trap "$status"

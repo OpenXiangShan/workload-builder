@@ -54,7 +54,7 @@ mkdir -p /opt/debian/tmp/scratch /opt/debian/tmp/no-native-lib
 chmod 1777 /opt/debian/tmp
 if [ ! -e /opt/debian/dev/null ]; then
     echo "[dacapo] could not prepare /dev inside the chroot" >&2
-    /bin/nemu-trap 1
+    [ "${WORKLOAD_TASK:-0}" = 1 ] || /bin/nemu-trap 1
     exit 1
 fi
 
@@ -62,14 +62,14 @@ ip link set lo up 2>/dev/null || true
 ip addr replace 127.0.0.1/8 dev lo 2>/dev/null || ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
 if ! ip addr show dev lo | grep -q '127\.0\.0\.1'; then
     echo "[dacapo] loopback 127.0.0.1 configuration failed" >&2
-    /bin/nemu-trap 1
+    [ "${WORKLOAD_TASK:-0}" = 1 ] || /bin/nemu-trap 1
     exit 1
 fi
 
 java_home=$(cat /opt/debian/etc/dacapo-java-home)
 if [ -z "$java_home" ] || [ ! -x "/opt/debian$java_home/bin/java" ]; then
     echo "[dacapo] Java runtime not found: /opt/debian$java_home/bin/java" >&2
-    /bin/nemu-trap 1
+    [ "${WORKLOAD_TASK:-0}" = 1 ] || /bin/nemu-trap 1
     exit 1
 fi
 
@@ -224,9 +224,9 @@ esac
 
 if [ "$failed" -ne 0 ]; then
     echo "[dacapo] ${case_name} run failed (rc=$rc)"
-    /bin/nemu-trap 1
+    [ "${WORKLOAD_TASK:-0}" = 1 ] || /bin/nemu-trap 1
     exit 1
 fi
 echo "[dacapo] ${case_name} PASSED"
-/bin/nemu-trap 0
+[ "${WORKLOAD_TASK:-0}" = 1 ] || /bin/nemu-trap 0
 exit 0

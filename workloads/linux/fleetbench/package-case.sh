@@ -58,6 +58,8 @@ cp -a "$common_package/." "$package_dir/"
     cat "$workload_dir/inittab"
 } > "$package_dir/etc/inittab"
 
+bash "$workload_dir/../../../scripts/package-multihart.sh" "$workload_dir" "$package_dir" "${HARTS:-2}" "$profiling"
+
 rm -f "$case_build_dir/rootfs.cpio"
 (
     cd "$package_dir"

@@ -63,6 +63,8 @@ python3 "$workload_dir/gen_benchbase_xml.py" \
     --output "$work_case/opt/debian/mysql-benchbase/xml/benchbase.xml" \
     --config-output "$work_case/opt/debian/etc/default/mysql-benchbase"
 
+bash "$workload_dir/../../../scripts/package-multihart.sh" "$workload_dir" "$work_case" "${HARTS:-2}" "$profiling"
+
 mkdir -p "$case_build_dir"
 rm -f -- "$cpio_tmp"
 (

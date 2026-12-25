@@ -35,21 +35,22 @@ pack-cpio() {
     find . | fakeroot cpio -o -H newc > "$cpio_file" 2>/dev/null
 }
 
-apply-multihart-package() {
-    local harts
-    local workload_name
-    harts="${HARTS:-2}"
-    workload_name="${MULTIHART_PAYLOAD_DIR:-$(basename "$WORKLOAD_DIR")}"
-    python3 "$SCRIPT_DIR/package-multihart-rootfs.py" \
-        --pkg-dir "$PKG_DIR" \
-        --harts "$harts" \
-        --workload-name "$workload_name"
-}
-
-populate-src-dir
-rm -rf "$PKG_DIR" && mkdir -p "$PKG_DIR"
-bash "$WORKLOAD_DIR/build.sh"
+if [[ ${3:-} == --package ]]; then
+    rm -rf "$PKG_DIR"
+    cp -a "$WORKLOAD_BUILD_DIR/common-package" "$PKG_DIR"
+else
+    populate-src-dir
+    if [[ ${3:-} == --stage ]]; then
+        PKG_DIR="$WORKLOAD_BUILD_DIR/common-package"
+    fi
+    rm -rf "$PKG_DIR" && mkdir -p "$PKG_DIR"
+    bash "$WORKLOAD_DIR/build.sh"
+    if [[ ${3:-} == --stage ]]; then
+        touch "$WORKLOAD_BUILD_DIR/common.stamp"
+        exit 0
+    fi
+fi
 if [[ "${MULTIHART:-0}" == "1" ]]; then
-    apply-multihart-package
+    bash "$SCRIPT_DIR/package-multihart.sh" "$WORKLOAD_DIR" "$PKG_DIR" "${HARTS:-2}" "${PROFILING:-0}"
 fi
 pack-cpio "$PKG_DIR" "$WORKLOAD_BUILD_DIR/rootfs.cpio"

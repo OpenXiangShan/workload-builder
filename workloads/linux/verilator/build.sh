@@ -30,6 +30,14 @@ if [[ -f "$VERILATOR_GUEST_EMU.meta" ]]; then
     install -Dm 644 "$VERILATOR_GUEST_EMU.meta" "$PKG_DIR/verilator/emu.meta"
 fi
 
+if [ "${MULTIHART:-0}" = 1 ]; then
+    install -Dm755 "$WORKLOAD_DIR/run.sh" "$PKG_DIR/verilator/run.sh"
+    mkdir -p "$PKG_DIR/etc/default"
+    printf 'VERILATOR_MAX_CYCLES=%q\nVERILATOR_RAM_SIZE=%q\n' \
+        "$max_cycles" "$ram_size" > "$PKG_DIR/etc/default/verilator"
+    exit 0
+fi
+
 sed -e "s|@MAX_CYCLES@|$max_cycles|g" \
     -e "s|@RAM_SIZE@|$ram_size|g" \
     "$WORKLOAD_DIR/inittab.in" > "$SRC_DIR/inittab"

@@ -42,7 +42,7 @@ if [ "${1:-}" = "--inside" ]; then
     cd /renaissance
 
     set -- "$java" -XX:-UsePerfData "-Xms$jvm_xms" "-Xmx$jvm_xmx" \
-        -XX:ActiveProcessorCount=1 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+        "-XX:ActiveProcessorCount=${WORKLOAD_HARTS:-1}" -XX:+UseSerialGC -XX:TieredStopAtLevel=1
 
     case "$case_name" in
         dotty)
@@ -71,7 +71,7 @@ if [ "${1:-}" = "--inside" ]; then
                 -Dio.netty.transport.noNative=true \
                 -Dio.netty.handler.ssl.noOpenSsl=true \
                 -Dorg.xerial.snappy.disable.bundled.libs=true \
-                -Dcom.twitter.finagle.netty4.numWorkers=1 \
+                "-Dcom.twitter.finagle.netty4.numWorkers=${WORKLOAD_HARTS:-1}" \
                 -Dio.netty.machineId=02:00:00:00:00:01 -Dio.netty.processId=1 \
                 "-Dxiangshan.renaissance.warmup_reps=$warmup_reps" \
                 "-Dxiangshan.renaissance.benchmark=finagle-http" \
@@ -79,7 +79,7 @@ if [ "${1:-}" = "--inside" ]; then
                 -showversion -jar /renaissance/renaissance-finagle-http.jar \
                 --plugin "/renaissance/plugin.jar!XiangShanPlugin" \
                 --scratch-base /work/scratch --json /work/renaissance_result.json \
-                --override client_count=1 --override "request_count=$requests" \
+                --override "client_count=${WORKLOAD_HARTS:-1}" --override "request_count=$requests" \
                 -r "$reps" finagle-http
             ;;
         finagle-chirper)
@@ -238,7 +238,7 @@ trap_bin="$debian_root/usr/bin/nemu-trap"
 
 fail() {
     echo "RENAISSANCE_WORKLOAD_FAILED: $*" >&2
-    if [ -x "$trap_bin" ]; then
+    if [ "${WORKLOAD_TASK:-0}" != 1 ] && [ -x "$trap_bin" ]; then
         exec "$trap_bin" 1
     fi
     exit 1
@@ -313,4 +313,5 @@ if [ ! -s "$debian_root/work/renaissance_result.json" ]; then
     fail "benchmark result JSON is missing"
 fi
 echo "[renaissance] $case_name completed successfully"
+[ "${WORKLOAD_TASK:-0}" = 1 ] && exit 0
 exec "$trap_bin" 0

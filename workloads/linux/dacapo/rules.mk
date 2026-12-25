@@ -4,12 +4,13 @@ DACAPO_SELF_MAKEFILE := $(DACAPO_WORKLOAD_DIR)/rules.mk
 DACAPO_ROOT_MAKEFILE := $(DACAPO_REPO_ROOT)/Makefile
 DACAPO_RECURSE_MAKEFILE := $(if $(filter $(DACAPO_ROOT_MAKEFILE),$(abspath $(firstword $(MAKEFILE_LIST)))),$(DACAPO_ROOT_MAKEFILE),$(DACAPO_SELF_MAKEFILE))
 DACAPO_SCRIPTS_DIR := $(DACAPO_REPO_ROOT)/scripts
+include $(DACAPO_SCRIPTS_DIR)/workload-multihart.mk
 DACAPO_DTS_DIR := $(DACAPO_REPO_ROOT)/build/generated-dts
 DACAPO_BUILD_DIR ?= $(DACAPO_REPO_ROOT)/build/linux-workloads/dacapo
 DACAPO_IMAGE_DIR ?= $(DACAPO_REPO_ROOT)/build/images/dacapo
 DACAPO_CASES := tomcat cassandra kafka spring h2 h2o xalan lusearch luindex
 DACAPO_PACKAGE_HELPER := $(DACAPO_WORKLOAD_DIR)/package-case.sh
-DACAPO_DEFAULT_DTB ?= $(if $(DEFAULT_DTB),$(DEFAULT_DTB),xiangshan-fpga-noAIA-mem16g-novec)
+DACAPO_DEFAULT_DTB ?= $(call workload_default_dtb,xiangshan-fpga-noAIA-mem16g-novec)
 DACAPO_DTB_MIN_MEMORY_BYTES ?= 17179869184
 # Profiling stays enabled by default; PROFILING=0 or DACAPO_PROFILING=0
 # disables only the begin marker, never the terminating trap.
@@ -59,8 +60,8 @@ DACAPO_DEFAULT_JVM_XMX_luindex := 2048m
 DACAPO_BUILDROOT_DIR ?= $(if $(BUILDROOT_DIR),$(BUILDROOT_DIR),$(DACAPO_REPO_ROOT)/build/buildroot)
 DACAPO_EXTERNAL_BUILDROOT := $(filter command line environment,$(origin DACAPO_BUILDROOT_DIR))
 DACAPO_LINUX_IMAGE ?= $(if $(filter command line environment,$(origin LINUX_IMAGE)),$(LINUX_IMAGE),$(DACAPO_BUILDROOT_DIR)/output/images/Image)
-DACAPO_GCPT_BIN ?= $(if $(GCPT_BIN),$(GCPT_BIN),$(DACAPO_REPO_ROOT)/build/LibCheckpointAlpha/build/gcpt.bin)
-DACAPO_SBI_BUILD_DIR ?= $(if $(SBI_BUILD_DIR),$(SBI_BUILD_DIR),$(DACAPO_REPO_ROOT)/build/opensbi)
+DACAPO_GCPT_BIN ?= $(WORKLOAD_GCPT_BIN)
+DACAPO_SBI_BUILD_DIR ?= $(WORKLOAD_SBI_BUILD_DIR)
 DACAPO_SBI_BIN ?= $(if $(SBI_BIN),$(SBI_BIN),$(DACAPO_SBI_BUILD_DIR)/build/platform/generic/firmware/fw_jump.bin)
 DACAPO_TOOLCHAIN_DEP := $(if $(DACAPO_EXTERNAL_BUILDROOT),,$(TOOLCHAIN_WRAPPER))
 DACAPO_CROSS_COMPILE ?= $(if $(CROSS_COMPILE),$(CROSS_COMPILE),$(abspath $(DACAPO_BUILDROOT_DIR))/output/host/bin/riscv64-linux-)
@@ -69,7 +70,8 @@ DACAPO_DTS_SOURCES := $(DACAPO_REPO_ROOT)/dts/generate-nemu-board-dts.py $(DACAP
 	$(DACAPO_REPO_ROOT)/dts/DTSGen.py $(DACAPO_REPO_ROOT)/dts/workload-builder-profiles.json \
 	$(wildcard $(DACAPO_REPO_ROOT)/dts/$(DACAPO_DEFAULT_DTB).dts.in)
 DACAPO_COMMON_STAMP := $(DACAPO_BUILD_DIR)/common.stamp
-DACAPO_NON_COMMON_INPUTS := $(DACAPO_WORKLOAD_DIR)/README.md $(DACAPO_WORKLOAD_DIR)/links.txt \
+DACAPO_NON_COMMON_INPUTS := $(DACAPO_WORKLOAD_DIR)/multihart.conf \
+	$(DACAPO_WORKLOAD_DIR)/README.md $(DACAPO_WORKLOAD_DIR)/links.txt \
 	$(DACAPO_WORKLOAD_DIR)/rules.mk $(DACAPO_PACKAGE_HELPER)
 DACAPO_COMMON_INPUTS := $(filter-out $(DACAPO_NON_COMMON_INPUTS),$(shell find $(DACAPO_WORKLOAD_DIR) -type f 2>/dev/null))
 DACAPO_RV_JDK_STAMP := $(if $(strip $(DACAPO_RV_JDK_INPUT)),$(shell stat -c '%Y-%s' "$(DACAPO_RV_JDK_INPUT)" 2>/dev/null || echo missing),none)
@@ -80,7 +82,7 @@ DACAPO_BUILD_VARS_HASH := $(shell printf '%s\n' \
 	'rv_jdk_stamp=$(DACAPO_RV_JDK_STAMP)' \
 	'size=$(DACAPO_SIZE)' | sha256sum | cut -d ' ' -f 1)
 DACAPO_BUILD_VARS_STAMP := $(DACAPO_BUILD_DIR)/build-vars.$(DACAPO_BUILD_VARS_HASH).stamp
-DACAPO_FIRMWARE_VARS_HASH := $(shell printf '%s\n' \
+DACAPO_FIRMWARE_VARS_HASH := $(shell printf '%s\n' $(if $(filter 1,$(MULTIHART)),'multihart=1' 'harts=$(HARTS)') \
 	'default_dtb=$(DACAPO_DEFAULT_DTB)' \
 	'dts_isa_config=$(DTS_ISA_CONFIG)' \
 	'dtb_min_memory_bytes=$(DACAPO_DTB_MIN_MEMORY_BYTES)' \
@@ -92,7 +94,7 @@ dacapo_case_warmup_iters_raw = $(if $(strip $(DACAPO_WARMUP_ITERS)),$(DACAPO_WAR
 dacapo_case_warmup_iters = $(shell t='$(call dacapo_case_iters,$(1))'; w='$(call dacapo_case_warmup_iters_raw,$(1))'; dt=$$(printf '%s' "$$t" | sed 's/[^0-9]//g'); dw=$$(printf '%s' "$$w" | sed 's/[^0-9]//g'); if [ -z "$$t" ] || [ "$$dt" != "$$t" ] || [ -z "$$w" ] || [ "$$dw" != "$$w" ]; then echo 0; exit 0; fi; if [ "$$t" -le 1 ] || [ "$$w" -le 0 ]; then echo 0; elif [ "$$w" -ge "$$t" ]; then echo $$((t - 1)); else echo "$$w"; fi)
 dacapo_case_jvm_xms = $(if $(strip $(DACAPO_JVM_XMS)),$(DACAPO_JVM_XMS),$(DACAPO_DEFAULT_JVM_XMS_$(1)))
 dacapo_case_jvm_xmx = $(if $(strip $(DACAPO_JVM_XMX)),$(DACAPO_JVM_XMX),$(DACAPO_DEFAULT_JVM_XMX_$(1)))
-dacapo_run_vars_hash = $(shell printf '%s\n' \
+dacapo_run_vars_hash = $(shell printf '%s\n' $(if $(WORKLOAD_MULTIHART_VARS),'multihart_config=$(WORKLOAD_MULTIHART_VARS)') \
 	'case=$(1)' \
 	'size=$(call dacapo_case_size,$(1))' \
 	'iters=$(call dacapo_case_iters,$(1))' \
@@ -149,7 +151,8 @@ $(DACAPO_BUILD_DIR)/$(1)/run-vars.$(call dacapo_run_vars_hash,$(1)).stamp:
 		"DACAPO_JVM_XMS=$(call dacapo_case_jvm_xms,$(1))" \
 		"DACAPO_JVM_XMX=$(call dacapo_case_jvm_xmx,$(1))" > "$$@"
 
-$(DACAPO_BUILD_DIR)/$(1)/rootfs.cpio: $$(DACAPO_COMMON_STAMP) $$(DACAPO_PACKAGE_HELPER) $(DACAPO_BUILD_DIR)/$(1)/run-vars.$(call dacapo_run_vars_hash,$(1)).stamp
+$(DACAPO_BUILD_DIR)/$(1)/rootfs.cpio: $(WORKLOAD_MULTIHART_INPUTS) $(DACAPO_WORKLOAD_DIR)/multihart.conf \
+		$$(DACAPO_COMMON_STAMP) $$(DACAPO_PACKAGE_HELPER) $(DACAPO_BUILD_DIR)/$(1)/run-vars.$(call dacapo_run_vars_hash,$(1)).stamp
 	@printf '[dacapo] Packaging $(1)\n'
 	@bash "$$(DACAPO_PACKAGE_HELPER)" \
 		"$$(DACAPO_BUILD_DIR)/package" "$$(DACAPO_BUILD_DIR)/payloads" "$(DACAPO_BUILD_DIR)/$(1)" \
@@ -157,7 +160,7 @@ $(DACAPO_BUILD_DIR)/$(1)/rootfs.cpio: $$(DACAPO_COMMON_STAMP) $$(DACAPO_PACKAGE_
 		"$(call dacapo_case_warmup_iters,$(1))" "$$(DACAPO_PROFILING)" \
 		"$(call dacapo_case_jvm_xms,$(1))" "$(call dacapo_case_jvm_xmx,$(1))"
 
-$(DACAPO_BUILD_DIR)/$(1)/fw_payload.bin: $$(DACAPO_DTS_SOURCES) $$(DACAPO_FIRMWARE_VARS_STAMP) $$(DACAPO_GCPT_BIN) $$(DACAPO_SBI_BIN) $$(DACAPO_LINUX_IMAGE) $(DACAPO_BUILD_DIR)/$(1)/rootfs.cpio $$(DACAPO_SCRIPTS_DIR)/build-firmware-linux.sh $$(DACAPO_SCRIPTS_DIR)/dts-config.sh
+$(DACAPO_BUILD_DIR)/$(1)/$(LINUX_FIRMWARE_FILENAME): $$(DACAPO_DTS_SOURCES) $$(DACAPO_FIRMWARE_VARS_STAMP) $$(DACAPO_GCPT_BIN) $$(DACAPO_SBI_BIN) $$(DACAPO_LINUX_IMAGE) $(DACAPO_BUILD_DIR)/$(1)/rootfs.cpio $$(DACAPO_SCRIPTS_DIR)/build-firmware-linux.sh $$(DACAPO_SCRIPTS_DIR)/dts-config.sh
 	@printf '[dacapo] Assembling firmware for $(1)\n'
 	@dtc_bin="$$(DACAPO_DTC)"; \
 	 if [ ! -x "$$$$dtc_bin" ] && command -v dtc >/dev/null 2>&1; then dtc_bin=dtc; fi; \
@@ -165,7 +168,7 @@ $(DACAPO_BUILD_DIR)/$(1)/fw_payload.bin: $$(DACAPO_DTS_SOURCES) $$(DACAPO_FIRMWA
 	 DTC="$$$$dtc_bin" \
 	 DEFAULT_DTB="$$(DACAPO_DEFAULT_DTB)" \
 	 DTB_MIN_MEMORY_BYTES="$$(DACAPO_DTB_MIN_MEMORY_BYTES)" \
-	 MULTIHART=0 \
+	 MULTIHART="$$(MULTIHART)" \
 	 FIRMWARE_OUTPUT="$$(abspath $$@)" \
 	 bash "$$(DACAPO_SCRIPTS_DIR)/build-firmware-linux.sh" \
 		"$$(DACAPO_GCPT_BIN)" "$$(DACAPO_SBI_BUILD_DIR)" "$$(DACAPO_DTS_DIR)" \
@@ -174,11 +177,11 @@ $(DACAPO_BUILD_DIR)/$(1)/fw_payload.bin: $$(DACAPO_DTS_SOURCES) $$(DACAPO_FIRMWA
 linux/dacapo-$(1):
 	@$$(MAKE) --no-print-directory -f "$$(DACAPO_RECURSE_MAKEFILE)" \
 		GCPT_DEFAULT_DTB="$$(DACAPO_DEFAULT_DTB)" \
-		"$(DACAPO_BUILD_DIR)/$(1)/fw_payload.bin"
+		"$(DACAPO_BUILD_DIR)/$(1)/$(LINUX_FIRMWARE_FILENAME)"
 
 WORKLOAD_PHONY_TARGETS += linux/dacapo-$(1)
 
-$(DACAPO_IMAGE_DIR)/bin/$(1).fw_payload.bin: $(DACAPO_BUILD_DIR)/$(1)/fw_payload.bin
+$(DACAPO_IMAGE_DIR)/bin/$(1).$(LINUX_FIRMWARE_FILENAME): $(DACAPO_BUILD_DIR)/$(1)/$(LINUX_FIRMWARE_FILENAME)
 	@mkdir -p "$$(@D)"
 	@cp "$$<" "$$@"
 endef
@@ -188,7 +191,7 @@ $(foreach case,$(DACAPO_CASES),$(eval $(call add_dacapo_case,$(case))))
 linux/dacapo:
 	@$(MAKE) --no-print-directory -f "$(DACAPO_RECURSE_MAKEFILE)" \
 		GCPT_DEFAULT_DTB="$(DACAPO_DEFAULT_DTB)" \
-		$(foreach case,$(DACAPO_CASES),$(DACAPO_BUILD_DIR)/$(case)/fw_payload.bin)
+		$(foreach case,$(DACAPO_CASES),$(DACAPO_BUILD_DIR)/$(case)/$(LINUX_FIRMWARE_FILENAME))
 
 dacapo-list:
 	@echo $(DACAPO_CASES)
@@ -196,7 +199,7 @@ dacapo-list:
 dacapo-images:
 	@$(MAKE) --no-print-directory -f "$(DACAPO_RECURSE_MAKEFILE)" \
 		GCPT_DEFAULT_DTB="$(DACAPO_DEFAULT_DTB)" \
-		$(foreach case,$(DACAPO_CASES),$(DACAPO_IMAGE_DIR)/bin/$(case).fw_payload.bin)
+		$(foreach case,$(DACAPO_CASES),$(DACAPO_IMAGE_DIR)/bin/$(case).$(LINUX_FIRMWARE_FILENAME))
 	@printf '[dacapo] Output written to %s\n' "$(DACAPO_IMAGE_DIR)"
 
 WORKLOAD_PHONY_TARGETS += linux/dacapo

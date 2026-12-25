@@ -19,14 +19,14 @@ case "$profiling" in
     0|1) ;;
     *)
         echo "[fleetbench] FLEETBENCH_PROFILING/PROFILING must be 0 or 1: $profiling" >&2
-        nemu-trap 1
+        [ "${WORKLOAD_TASK:-0}" = 1 ] || nemu-trap 1
         exit 2
         ;;
 esac
 
 fail() {
     echo "[fleetbench] $*" >&2
-    nemu-trap 1
+    [ "${WORKLOAD_TASK:-0}" = 1 ] || nemu-trap 1
     exit 1
 }
 
@@ -58,10 +58,15 @@ verify_tcmalloc_ok() {
 }
 
 mkdir -p /proc /sys /tmp
-mount -t proc proc /proc 2>/dev/null || true
-mount -t sysfs sysfs /sys 2>/dev/null || true
-mount -t tmpfs tmpfs /tmp 2>/dev/null || true
+if [ "${WORKLOAD_TASK:-0}" != 1 ]; then
+    mount -t proc proc /proc 2>/dev/null || true
+    mount -t sysfs sysfs /sys 2>/dev/null || true
+    mount -t tmpfs tmpfs /tmp 2>/dev/null || true
+fi
 log="/tmp/fleetbench-$case_name.log"
+if [ "${WORKLOAD_TASK:-0}" = 1 ]; then
+    log="/run/workload/fleetbench-${WORKLOAD_CPU:?}-$case_name.log"
+fi
 
 case "$case_name" in
     proto)
@@ -133,4 +138,4 @@ if [ "$case_name" = tcmalloc ]; then
 fi
 
 echo "[fleetbench] $case_name completed"
-nemu-trap 0
+[ "${WORKLOAD_TASK:-0}" = 1 ] || nemu-trap 0

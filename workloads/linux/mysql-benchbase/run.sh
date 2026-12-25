@@ -35,6 +35,7 @@ finish() {
             kill -TERM "$db_pid" 2>/dev/null || true
             wait "$db_pid" 2>/dev/null || true
         fi
+        [ "${WORKLOAD_TASK:-0}" = 1 ] && exit "$rc"
         exec /usr/bin/nemu-trap 1
     fi
 }
@@ -49,6 +50,10 @@ roi_sec=${MYSQL_BENCHBASE_ROI_SEC:?}
 scale=${MYSQL_BENCHBASE_SCALE:?}
 profiling=${MYSQL_BENCHBASE_PROFILING:?}
 seeded=${MYSQL_BENCHBASE_SEEDED:?}
+
+if [ "${WORKLOAD_HARTS:-1}" -gt 1 ]; then
+    "$bb" sed -i "s|<terminals>[^<]*</terminals>|<terminals>$WORKLOAD_HARTS</terminals>|" /mysql-benchbase/xml/benchbase.xml
+fi
 
 case "$profiling" in
     0|1) ;;
@@ -141,7 +146,7 @@ test -x "$java"
 "$java" -XX:-UsePerfData -version
 
 benchbase_java() {
-    "$java" -XX:-UsePerfData -Xms128m -Xmx1024m -XX:ActiveProcessorCount=1 \
+    "$java" -XX:-UsePerfData -Xms128m -Xmx1024m "-XX:ActiveProcessorCount=${WORKLOAD_HARTS:-1}" \
         -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-BackgroundCompilation \
         -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=/work/tmp \
         -Duser.timezone=UTC \
@@ -246,4 +251,5 @@ echo "MARIADB_SHUTDOWN_OK"
 
 echo "MYSQL_BENCHBASE_SUMMARY case=$case_name warmup_sec=$warmup_sec roi_sec=$roi_sec scale=$scale profiling=$profiling seeded=$seeded roi_db_commit_delta=$roi_db_commit_delta roi_rows_read_delta=$roi_rows_read_delta"
 echo "MYSQL_BENCHBASE_WORKLOAD_DONE case=$case_name"
+[ "${WORKLOAD_TASK:-0}" = 1 ] && exit 0
 exec /usr/bin/nemu-trap 0

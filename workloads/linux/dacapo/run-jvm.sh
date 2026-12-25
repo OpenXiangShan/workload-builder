@@ -33,7 +33,7 @@ cd /dacapo
 set -- \
     -XX:-UsePerfData \
     "-Xms$xms" "-Xmx$xmx" \
-    -XX:ActiveProcessorCount=1 \
+    "-XX:ActiveProcessorCount=${WORKLOAD_HARTS:-1}" \
     -XX:+UseSerialGC \
     -XX:TieredStopAtLevel=1 \
     -Djava.net.preferIPv4Stack=true \
@@ -55,7 +55,7 @@ case "$case_name" in
             -Dcassandra.native.epoll.enabled=false \
             -Dcassandra.require_native_file_hints=true \
             -Dcassandra.unsafesystem=true \
-            -Dcassandra.available_processors=1 \
+            "-Dcassandra.available_processors=${WORKLOAD_HARTS:-1}" \
             -Djna.nosys=true -Djna.noclasspath=true \
             -Dorg.xerial.snappy.purejava=true \
             "-Ddacapo.cassandra.scratch=$scratch"
@@ -104,19 +104,19 @@ case "$case_name" in
     tomcat)
         set -- "$@" tomcat -s "$size" -n "$iters" --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
     cassandra)
-        set -- "$@" cassandra -s "$size" -t 1 -n "$iters" --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
+        set -- "$@" cassandra -s "$size" -t "${WORKLOAD_HARTS:-1}" -n "$iters" --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
     kafka)
         set -- "$@" kafka -s "$size" -n "$iters" --scratch-directory "$scratch/dacapo" --callback XiangShanCallback ;;
     spring)
-        set -- "$@" spring -s "$size" -n "$iters" -t 1 -f 120 --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
+        set -- "$@" spring -s "$size" -n "$iters" -t "${WORKLOAD_HARTS:-1}" -f 120 --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
     h2)
-        set -- "$@" h2 -s "$size" -t 1 -n "$iters" --scratch-directory "$scratch" --callback XiangShanCallback ;;
+        set -- "$@" h2 -s "$size" -t "${WORKLOAD_HARTS:-1}" -n "$iters" --scratch-directory "$scratch" --callback XiangShanCallback ;;
     h2o)
         set -- "$@" h2o -s "$size" -n "$iters" -f 120 --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
     xalan)
-        set -- "$@" xalan -s "$size" -t 1 -n "$iters" --scratch-directory "$scratch" --callback XiangShanCallback ;;
+        set -- "$@" xalan -s "$size" -t "${WORKLOAD_HARTS:-1}" -n "$iters" --scratch-directory "$scratch" --callback XiangShanCallback ;;
     lusearch)
-        set -- "$@" lusearch -s "$size" -t 1 -n "$iters" --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
+        set -- "$@" lusearch -s "$size" -t "${WORKLOAD_HARTS:-1}" -n "$iters" --scratch-directory "$scratch" --preserve --callback XiangShanCallback ;;
     luindex)
         set -- "$@" luindex -s "$size" -n "$iters" --scratch-directory "$scratch" --callback XiangShanCallback ;;
 esac

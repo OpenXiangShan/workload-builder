@@ -131,6 +131,8 @@ python3 "$workload_dir/prepare-case-jar.py" \
 } > "$package_dir/etc/default/renaissance"
 chmod 0644 "$package_dir/etc/default/renaissance"
 
+bash "$workload_dir/../../../scripts/package-multihart.sh" "$workload_dir" "$package_dir" "${HARTS:-2}" "$profiling"
+
 rm -f "$case_build_dir/rootfs.cpio"
 (
     cd "$package_dir"
