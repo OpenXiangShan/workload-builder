@@ -40,24 +40,30 @@ for tool in "$cc" "$cxx" "$ar" "$ranlib" "$strip" "$readelf" "$objdump"; do
     fi
 done
 
-readonly vector_probe="$WORKLOAD_BUILD_DIR/rva23-vector-probe.o"
-readonly vector_report="$WORKLOAD_BUILD_DIR/rva23-vector-probe.txt"
-# Word splitting is intentional: ROCKSDB_OPT_FLAGS is a user-overridable flag list.
-# shellcheck disable=SC2086
-if ! printf '%s\n' \
-    'void vector_probe(float *restrict d, const float *restrict a,' \
-    '                  const float *restrict b, unsigned long n) {' \
-    '  for (unsigned long i = 0; i < n; ++i) d[i] = a[i] + b[i];' \
-    '}' | "$cc" -x c -c -march="$ROCKSDB_MARCH" -mabi="$ROCKSDB_MABI" \
-        $ROCKSDB_OPT_FLAGS -fopt-info-vec-optimized="$vector_report" \
-        -o "$vector_probe" -; then
-    echo "compiler does not support the requested RocksDB ISA/vectorization flags" >&2
-    exit 1
-fi
-if ! grep -q 'loop vectorized' "$vector_report" || \
-    ! "$objdump" -d "$vector_probe" | grep -Eq '[[:space:]]vset(i?vli|vl)[[:space:]]'; then
-    echo "compiler accepted the flags but did not auto-vectorize the probe with RVV" >&2
-    exit 1
+if [[ ${ROCKSDB_GCPT:-0} == 1 ]]; then
+    io_dir="$WORKLOAD_DIR/../io-ckpt"
+    patch --batch -d "$rocksdb_src" -p1 < "$io_dir/rocksdb.patch"
+    cp "$io_dir/clock.c" "$rocksdb_src/tools/gcpt_clock.c"
+else
+    readonly vector_probe="$WORKLOAD_BUILD_DIR/rva23-vector-probe.o"
+    readonly vector_report="$WORKLOAD_BUILD_DIR/rva23-vector-probe.txt"
+    # Word splitting is intentional: ROCKSDB_OPT_FLAGS is a user-overridable flag list.
+    # shellcheck disable=SC2086
+    if ! printf '%s\n' \
+        'void vector_probe(float *restrict d, const float *restrict a,' \
+        '                  const float *restrict b, unsigned long n) {' \
+        '  for (unsigned long i = 0; i < n; ++i) d[i] = a[i] + b[i];' \
+        '}' | "$cc" -x c -c -march="$ROCKSDB_MARCH" -mabi="$ROCKSDB_MABI" \
+            $ROCKSDB_OPT_FLAGS -fopt-info-vec-optimized="$vector_report" \
+            -o "$vector_probe" -; then
+        echo "compiler does not support the requested RocksDB ISA/vectorization flags" >&2
+        exit 1
+    fi
+    if ! grep -q 'loop vectorized' "$vector_report" || \
+        ! "$objdump" -d "$vector_probe" | grep -Eq '[[:space:]]vset(i?vli|vl)[[:space:]]'; then
+        echo "compiler accepted the flags but did not auto-vectorize the probe with RVV" >&2
+        exit 1
+    fi
 fi
 
 readonly sysroot="${SYSROOT_DIR:-$("$cxx" -print-sysroot)}"
@@ -129,9 +135,6 @@ cmake -S "$rocksdb_src" -B "$rocksdb_build" \
 cmake --build "$rocksdb_build" --target db_bench -j"${JOBS:-$(nproc)}"
 
 install -Dm755 "$rocksdb_build/db_bench" "$PKG_DIR/usr/bin/rocksdb-db-bench"
-install -Dm755 "$WORKLOAD_DIR/run.sh" "$PKG_DIR/rocksdb/run.sh"
-install -Dm644 "$WORKLOAD_DIR/inittab" "$PKG_DIR/etc/inittab"
-
 # Keep the runtime image independent of the host's environment. The static
 # binary is intentionally checked here so a future toolchain change cannot
 # silently produce an image that needs shared libraries absent from initramfs.
@@ -139,6 +142,14 @@ if "$readelf" -l "$PKG_DIR/usr/bin/rocksdb-db-bench" | grep -q INTERP; then
     echo "rocksdb db_bench must be statically linked" >&2
     exit 1
 fi
+
+if [[ ${ROCKSDB_GCPT:-0} == 1 ]]; then
+    "$strip" "$PKG_DIR/usr/bin/rocksdb-db-bench"
+    exit 0
+fi
+
+install -Dm755 "$WORKLOAD_DIR/run.sh" "$PKG_DIR/rocksdb/run.sh"
+install -Dm644 "$WORKLOAD_DIR/inittab" "$PKG_DIR/etc/inittab"
 
 if ! "$readelf" -A "$PKG_DIR/usr/bin/rocksdb-db-bench" | \
     grep -Eq 'Tag_RISCV_arch:.*_v[0-9]'; then

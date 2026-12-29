@@ -1,0 +1,88 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1581,5 +1581,8 @@
+     tools/db_bench.cc
+     tools/tool_hooks.cc
+-    tools/db_bench_tool.cc)
++    tools/db_bench_tool.cc
++    tools/gcpt_clock.c)
++  target_link_options(db_bench${ARTIFACT_SUFFIX} PRIVATE
++    -Wl,--wrap=gettimeofday,--wrap=clock_gettime)
+   target_link_libraries(db_bench${ARTIFACT_SUFFIX}
+     ${ROCKSDB_LIB} ${THIRDPARTY_LIBS})
+--- a/tools/db_bench_tool.cc
++++ b/tools/db_bench_tool.cc
+@@ -4000,5 +4000,10 @@
+
+     if (FLAGS_statistics) {
+-      fprintf(stdout, "STATISTICS:\n%s\n", dbstats->ToString().c_str());
++      fprintf(stderr, "TTL_bytes=%" PRIu64 " compact_bytes=%" PRIu64
++              " keys_read=%" PRIu64 " keys_written=%" PRIu64 "\n",
++              dbstats->getTickerCount(COMPACT_WRITE_BYTES_TTL),
++              dbstats->getTickerCount(COMPACT_WRITE_BYTES),
++              dbstats->getTickerCount(NUMBER_KEYS_READ),
++              dbstats->getTickerCount(NUMBER_KEYS_WRITTEN));
+     }
+     if (FLAGS_simcache_size >= 0) {
+@@ -6200,4 +6205,28 @@
+   }
+
++  static void BeginGcpt() {
++    fprintf(stderr, "GCPT ROI after 512 foreground operations\n");
++    asm volatile("li a0, 257; .word 0x0005006b" ::: "a0", "memory");
++  }
++
++  // Bound reader/writer skew on one hart without spinning.
++  std::mutex gcpt_mu_;
++  std::condition_variable gcpt_cv_;
++  int64_t gcpt_reads_ = 0, gcpt_writes_ = 0;
++
++  bool GcptPair() const {
++    return FLAGS_benchmarks == "readwhilewriting" && FLAGS_threads == 1 &&
++           FLAGS_duration == 0 && FLAGS_finish_after_writes && reads_ == writes_;
++  }
++
++  void GcptBatch(bool writer, int64_t done) {
++    std::unique_lock<std::mutex> lock(gcpt_mu_);
++    (writer ? gcpt_writes_ : gcpt_reads_) = done;
++    gcpt_cv_.notify_all();
++    gcpt_cv_.wait(lock, [&] {
++      return (writer ? gcpt_reads_ : gcpt_writes_) >= done;
++    });
++  }
++
+   void ReadRandom(ThreadState* thread) {
+     int64_t read = 0;
+@@ -6223,5 +6252,12 @@
+
+     Duration duration(FLAGS_duration, reads_);
++    const bool pair = GcptPair();
+     while (!duration.Done(1)) {
++      if (pair && read && read % 128 == 0) {
++        GcptBatch(false, read);
++        if (read == 512) {
++          BeginGcpt();
++        }
++      }
+       DBWithColumnFamilies* db_with_cfh = SelectDBWithCfh(thread);
+       // We use same key_rand as seed for key and column family so that we can
+@@ -7252,5 +7288,9 @@
+     bool hint_printed = false;
+
++    const bool pair = GcptPair();
+     while (true) {
++      if (pair && written && written < writes_ && written % 128 == 0) {
++        GcptBatch(true, written);
++      }
+       DB* db = SelectDB(thread);
+       {
+@@ -7687,5 +7727,9 @@
+     }
+     // the number of iterations is the larger of read_ or write_
++    unsigned done = 0;
+     while (!duration.Done(1)) {
++      if (done++ == 512 && thread->tid == 0) {
++        BeginGcpt();
++      }
+       DB* db = SelectDB(thread);
+       GenerateKeyFromInt(thread->rand.Next() % FLAGS_num, FLAGS_num, &key);
