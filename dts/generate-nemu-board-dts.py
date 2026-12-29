@@ -43,6 +43,7 @@ def parse_name(name):
         raise ValueError("--name must be a basename without directory components")
     fixed = {
         "xiangshan": (1, 128 << 20),
+        "xiangshan-io-scalar": (1, 2 << 30),
         "nutshell": (1, 128 << 20),
         "nutshell-mem2g": (1, 2 << 30),
         "nutshell-fpga": (1, 2 << 30),
@@ -380,6 +381,10 @@ def render(name, isa_config_name=None):
             "qemu-nemu", nr_harts=nr_harts, memory=memory,
             isa_config_name=isa_config_name,
             vector_mode="remove" if is_novec else None)
+    elif name == "xiangshan-io-scalar":
+        # Match the scalar RocksDB guest and the CLINT-only OpenSBI build.
+        return render_profile("qemu-nemu", memory=memory, vector_mode="remove",
+                              exclude_isa=("sstc", "zimop", "zcmop"))
     elif name == "xiangshan":
         gen = DTSGen(compatible="freechips,rocketchip-unknown-dev",
                      model="freechips,rocketchip-unknown",

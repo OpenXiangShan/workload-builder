@@ -25,6 +25,9 @@ You can also build a single workload with:
 - `make linux/workload_name` for a Linux workload.
 - `make am/workload_name` for an AM workload.
 
+For single-hart RocksDB and DPDK images, NEMU profiling, SimPoint clustering
+and checkpoint verification, see [I/O checkpoints](workloads/linux/io-ckpt/README.md).
+
 Single-core workloads default to NEMU. QEMU support covers CoreMark, SPEC
 CPU2006, and SPEC CPU2017, which can be assembled with `PLATFORM=qemu`:
 

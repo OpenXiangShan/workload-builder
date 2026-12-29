@@ -1,0 +1,7 @@
+--- a/lib/sbi/sbi_hart.c
++++ b/lib/sbi/sbi_hart.c
+@@ -677,3 +677 @@
+-	/* Detect if hart supports stimecmp CSR(Sstc extension) */
+-	__check_ext_csr(SBI_HART_PRIV_VER_1_12,
+-			CSR_STIMECMP, SBI_HART_EXT_SSTC);
++	/* GCPT targets share CLINT, but not all targets implement stimecmp. */

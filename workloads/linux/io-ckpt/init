@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+trap 'echo IO_FAILURE; /bin/nemu-trap 1' EXIT
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+export TZ=UTC0
+# Avoid TTL arithmetic near the Unix epoch on a guest without an RTC.
+date -s '2026-12-29 00:00:00'
+workload=$(cat /case)
+echo "epoch=$(date +%s) case=$workload cpus=$(cat /sys/devices/system/cpu/online)"
+
+case "$workload" in
+    dpdk)
+        mkdir -p /run
+        /bench -l 0 -m 64 --no-pci --no-huge --no-shconf --no-telemetry
+        ;;
+    readwhilewriting|updaterandom)
+        mkdir -p /data
+        mount -t tmpfs -o size=256m tmpfs /data
+        export TMPDIR=/data
+        set -- --db=/data/db --num=16384 --threads=1 --value_size=512 --seed=42 \
+            --compression_type=none --write_buffer_size=2097152 --cache_size=1048576 \
+            --statistics=true --disable_wal=false
+        /bench "$@" --benchmarks=fillseq --writes=16384
+        echo PREFILL_DONE
+        /bench "$@" --use_existing_db=true --use_existing_keys=true \
+            --benchmarks="$workload" --finish_after_writes=true --reads=12000 --writes=12000
+        ;;
+    *) exit 1 ;;
+esac
+trap - EXIT
+echo IO_SUCCESS
+/bin/nemu-trap 0

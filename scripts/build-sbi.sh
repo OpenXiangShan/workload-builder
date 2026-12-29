@@ -2,7 +2,7 @@
 set -e
 
 SBI_SOURCE_DIR="$(realpath "$1")"
-SBI_BUILD_DIR="$(realpath "$2")"
+SBI_BUILD_DIR="$(realpath -m "$2")"
 BUILD_DIR="$(dirname "$SBI_BUILD_DIR")"
 source "$(dirname "${BASH_SOURCE[0]}")/dts-config.sh"
 
@@ -31,7 +31,10 @@ cp -r "$SBI_SOURCE_DIR" "$SBI_BUILD_DIR"
 cp "$SBI_SOURCE_DIR/../opensbi.config" "$SBI_BUILD_DIR/platform/generic/configs/defconfig"
 
 # Build OpenSBI
+patch -d "$SBI_BUILD_DIR" -p1 < "$SBI_SOURCE_DIR/../opensbi.patch"
+if [[ -n ${3:-} ]]; then
+    patch -d "$SBI_BUILD_DIR" -p1 < "$3"
+fi
 cd "$SBI_BUILD_DIR"
-patch -p1 < "$SBI_SOURCE_DIR/../opensbi.patch"
 # OpenSBI treats any nonempty DEBUG value as an unoptimized debug build.
 make DEBUG= PLATFORM=generic FW_JUMP=y FW_TEXT_START="$(printf '0x%x' "$FW_TEXT_START")" FW_JUMP_ADDR="$(printf '0x%x' "$FW_JUMP_ADDR")" FW_JUMP_FDT_ADDR="$(printf '0x%x' "$FW_JUMP_FDT_ADDR")"
