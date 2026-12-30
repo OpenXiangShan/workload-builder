@@ -85,6 +85,30 @@ def merge(image_dir: Path, virt_dir: Path, output_dir: Path) -> None:
     opensbi_elf = opensbi_bin.with_name("fw_jump.elf")
     opensbi_config = Path(first_manifest["host"]["opensbi_config"]["path"])
 
+    if sha256(gcpt_bin) != gcpt_hash:
+        raise ValueError("Host GCPT changed since packaging")
+    with gcpt_bin.open("rb") as stream:
+        header = stream.read(8)
+        length = int.from_bytes(header[4:], "little")
+        if not 8 <= length <= min(gcpt_bin.stat().st_size, 1024 * 1024):
+            raise ValueError("invalid Host GCPT prefix length")
+        prefix = header + stream.read(length - 8)
+
+    # Check the outer firmware layout produced by build-firmware-linux.sh.
+    for case_dir, manifest, name in virtual_cases:
+        host = manifest["host"]
+        firmware = case_dir / host["firmware"]["path"]
+        dtb = case_dir / host["dtb"]["path"]
+        if (sha256(firmware) != host["firmware"]["sha256"]
+                or sha256(dtb) != host["dtb"]["sha256"]):
+            raise ValueError(f"Host firmware or DTB changed since packaging: {name}")
+        with firmware.open("rb") as stream:
+            if stream.read(length) != prefix:
+                raise ValueError(f"Host GCPT differs from firmware: {name}")
+            stream.seek(2 * 1024 * 1024)
+            if stream.read(dtb.stat().st_size) != dtb.read_bytes():
+                raise ValueError(f"Host DTB differs from firmware: {name}")
+
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(image_dir, output_dir)
     shared_files = {
