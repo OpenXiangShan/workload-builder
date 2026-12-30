@@ -60,7 +60,7 @@ case "$GCPT_IMPLEMENTATION" in
             bash ./configure "${configure_args[@]}"
             # LibCheckpoint is freestanding, while the Buildroot toolchain
             # defaults to stack protection and PIE.
-            CFLAGS="${CFLAGS:-} -fno-stack-protector -fno-PIE" make LDFLAGS="-no-pie"
+            CFLAGS="${CFLAGS:-} -fno-stack-protector -fno-PIE" make
         )
         ;;
     *)
