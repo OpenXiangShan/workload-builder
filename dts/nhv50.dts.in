@@ -1,0 +1,72 @@
+/dts-v1/;
+/ {
+    #address-cells = <2>;
+    #size-cells = <2>;
+    model = "nhv50 single-core simulation";
+    compatible = "xiangshan,nhv50";
+    chosen {
+        stdout-path = &uart;
+        bootargs = "earlycon=sbi console=hvc0 rdinit=/init lpj=1000000 loglevel=5";
+        linux,initrd-start = <INITRAMFS_BEGIN_HI INITRAMFS_BEGIN_LO>;
+        linux,initrd-end = <INITRAMFS_END_HI INITRAMFS_END_LO>;
+    };
+    cpus {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        timebase-frequency = <10000000>;
+        cpu@0 {
+            device_type = "cpu";
+            reg = <0>;
+            status = "okay";
+            compatible = "riscv";
+            clock-frequency = <100000000>;
+            mmu-type = "riscv,sv48";
+            riscv,isa = "rv64imafdc_zicsr_zifencei_zicntr_zihpm";
+            riscv,isa-base = "rv64i";
+            riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicsr", "zifencei", "zicntr", "zihpm";
+            riscv,pmpregions = <16>;
+            riscv,pmpgranularity = <4096>;
+            intc: interrupt-controller {
+                compatible = "riscv,cpu-intc";
+                #address-cells = <0>;
+                #interrupt-cells = <1>;
+                interrupt-controller;
+            };
+        };
+    };
+    memory@80000000 {
+        device_type = "memory";
+        reg = <0 0x80000000 0 0x08000000>;
+    };
+    soc {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        compatible = "simple-bus";
+        ranges;
+        clint@38000000 {
+            compatible = "riscv,clint0";
+            reg = <0 0x38000000 0 0x10000>;
+            interrupts-extended = <&intc 3 &intc 7>;
+        };
+        plic: interrupt-controller@3c000000 {
+            compatible = "riscv,plic0";
+            reg = <0 0x3c000000 0 0x400000>;
+            interrupts-extended = <&intc 11 &intc 9>;
+            interrupt-controller;
+            #address-cells = <0>;
+            #interrupt-cells = <1>;
+            riscv,ndev = <257>;
+            riscv,max-priority = <7>;
+        };
+        uart: serial@310b0000 {
+            compatible = "ns16550a";
+            reg = <0 0x310b0000 0 0x80>;
+            reg-shift = <2>;
+            reg-io-width = <4>;
+            clock-frequency = <50000000>;
+            current-speed = <115200>;
+            interrupt-parent = <&plic>;
+            interrupts = <10>;
+        };
+    };
+};

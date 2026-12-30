@@ -120,3 +120,10 @@ GitHub authors and co-authors represented in that revision are:
 - `dzwduan`
 - `cyyself`
 - `Gs-ygc`
+
+## NHV50
+
+The `nhv50` template describes a single RV64GC hart with Sv48 and 128 MiB
+of memory at 0x80000000. The CLINT, PLIC and transmit UART start at
+0x38000000, 0x3c000000 and 0x310b0000. The timebase is 10 MHz. The kernel
+uses the SBI console and starts the initramfs executable at `/init`.
