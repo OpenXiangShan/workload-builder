@@ -438,3 +438,17 @@ chosen {
     linux,initrd-end = <0x0 INITRAMFS_END>;
 };
 ```
+
+## NHV50 Linux hello
+
+Run `make nhv50-hello` with a host RISC-V Linux cross compiler, the Linux
+kernel build tools, curl, xz, dtc, cpio and fakeroot. This target uses
+`riscv64-linux-gnu-` by default. It builds a small Linux 6.6.70 kernel,
+OpenSBI and the existing hello initramfs, then installs a reset trampoline
+that enables NMIE before entering OpenSBI. It does not require Buildroot.
+
+The output is `build/nhv50/linux-hello/fw_payload.bin`. Set
+`NHV50_BUILD_DIR` to a dedicated build directory to relocate the output,
+`CROSS_COMPILE` to select a compiler prefix and `JOBS` to limit parallelism.
+To keep incremental kernel builds, point `LINUX_DIR` at a dedicated kernel
+tree. This target configures and builds that tree in place.

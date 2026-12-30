@@ -52,6 +52,12 @@ $(TOOLCHAIN_WRAPPER): $(BUILDROOT_CONFIG_STAMP)
 	$(MAKE) -C $(BUILDROOT_DIR) BR2_EXTERNAL=$(abspath br2-external) prepare-sdk
 	touch $(TOOLCHAIN_WRAPPER)
 
+# Minimal single-hart firmware for short RTL simulations with a host cross compiler.
+NHV50_BUILD_DIR ?= build/nhv50
+.PHONY: nhv50-hello
+nhv50-hello:
+	bash scripts/build-nhv50-hello.sh "$(NHV50_BUILD_DIR)"
+
 # Build Linux kernel
 LINUX_IMAGE := $(BUILDROOT_DIR)/output/images/Image
 $(LINUX_IMAGE): $(TOOLCHAIN_WRAPPER) $(BUILDROOT_CONFIG_STAMP) br2-external/board/openxiangshan/nemu/linux.config $(if $(filter nutshell_defconfig,$(BUILDROOT_DEFCONFIG)),br2-external/board/openxiangshan/nemu/linux-nutshell.fragment) $(if $(filter boom_defconfig,$(BUILDROOT_DEFCONFIG)),br2-external/board/openxiangshan/nemu/linux-boom.fragment)
